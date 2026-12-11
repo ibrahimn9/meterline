@@ -32,6 +32,10 @@ export const envFields = {
   SMOKESCREEN_URL: httpUrl,
   PUBLIC_API_URL: httpUrl,
   PUBLIC_APP_URL: httpUrl,
+  // Not in tech spec §4: the HTTP port of ingest and api, and the instance count that divides
+  // the rate limit when Redis is down (LLD 3 §2.2: "rate / instance_count").
+  PORT: positiveInt.default(3000),
+  INGEST_INSTANCES: positiveInt.default(1),
   INGEST_MAX_BATCH: positiveInt.default(1000),
   INGEST_MAX_BODY_BYTES: positiveInt.default(2_097_152),
   SINK_MAX_BATCH: positiveInt.default(5000),

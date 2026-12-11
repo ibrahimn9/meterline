@@ -111,6 +111,8 @@ Keep this section up to date when scripts change. Every command below works from
 | Format check / fix | `pnpm format:check` / `pnpm format` |
 | Lint (includes import-boundary and money rules) | `pnpm lint` |
 | Typecheck (root + every package) | `pnpm typecheck` |
+| Build the apps (tsc emit to `apps/*/dist`, needed for Nest decorators) | `pnpm build` |
+| Run ingest against the dev stack (after `pnpm build`) | `node --env-file=infra/compose/.env apps/ingest/dist/main.js` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
 | Secrets scan of the git history (gitleaks in Docker) | `pnpm secrets:scan` |

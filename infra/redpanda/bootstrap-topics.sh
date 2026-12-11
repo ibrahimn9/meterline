@@ -14,4 +14,6 @@ create() {
 
 create events.raw.v1 12 604800000   # 7 days
 create events.dlq.v1 1 2592000000   # 30 days
+# LLD 2 §2 names the topic but not its size: rejections are low volume, 3 partitions, 7 days.
+create ingest.rejections.v1 3 604800000
 rpk topic list

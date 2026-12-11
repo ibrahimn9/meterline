@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { loadCustomerAcceptance } from '../src/index.ts';
+import { loadCustomerAcceptance, loadTenantLimits } from '../src/index.ts';
 import { seedTenant } from './seed.ts';
 import type { SeededTenant } from './seed.ts';
 import { createTestDatabase } from './support.ts';
@@ -69,5 +69,21 @@ describe('loadCustomerAcceptance (LLD 3 §2.3)', () => {
       status: 'active',
       subscription: null,
     });
+  });
+});
+
+describe('loadTenantLimits', () => {
+  it("reads the tenant's own ingest limits and refuses another tenant's", async () => {
+    await t.admin.query(
+      'UPDATE tenants SET ingest_rate_per_s = 50, ingest_burst = 500 WHERE id = $1',
+      [a.tenantId],
+    );
+    expect(await t.db.withTenantTx(a.tenantId, (tx) => loadTenantLimits(tx, a.tenantId))).toEqual({
+      ratePerSecond: 50,
+      burst: 500,
+    });
+    await expect(
+      t.db.withTenantTx(a.tenantId, (tx) => loadTenantLimits(tx, b.tenantId)),
+    ).rejects.toThrow('tenant not visible');
   });
 });

@@ -97,6 +97,21 @@ describe('producer → Redpanda → batch consumer', () => {
     expect(new Set(received.map((r) => r.partition)).size).toBeGreaterThan(1);
   });
 
+  it('ping answers for an existing topic and rejects for a missing one', async () => {
+    const topic = await createTopic(1);
+    const producer = await connectProducer({
+      brokers: brokers(),
+      clientId: 'test',
+      logger: silentLogger,
+    });
+    try {
+      await producer.ping(topic);
+      await expect(producer.ping(`missing.${randomUUID()}`)).rejects.toThrow();
+    } finally {
+      await producer.disconnect();
+    }
+  });
+
   it('rejects send within the message timeout once the broker is gone, so ingest answers 503', async () => {
     // A broker of its own, so stopping it does not affect the other tests.
     const redpanda = await startRedpanda();

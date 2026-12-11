@@ -1,0 +1,79 @@
+/** Builds the ingest from its connections; shared by main.ts and the end-to-end tests. */
+import { loadCustomerAcceptance, loadTenantLimits } from '@meterline/db';
+import type { Db } from '@meterline/db';
+import type { Clock } from '@meterline/domain';
+import { TOPICS } from '@meterline/log';
+import type { LogProducer } from '@meterline/log';
+import type { Logger } from '@meterline/observability';
+import { createApiKeyCache, createCustomerCache, createRateLimiter } from '@meterline/redis';
+import type { Redis } from '@meterline/redis';
+
+import { createAuthenticator } from './auth.ts';
+import { createCustomerResolver } from './customers.ts';
+import { createIngestHttp } from './http.ts';
+import type { IngestHttp } from './http.ts';
+import { createIngest } from './ingest.ts';
+import { createTenantLimits } from './tenant-limits.ts';
+
+export interface IngestParts {
+  db: Db;
+  redis: Redis;
+  producer: LogProducer;
+  logger: Logger;
+  clock: Clock;
+  maxEvents: number;
+  maxBodyBytes: number;
+  instances: number;
+}
+
+export interface WiredIngest {
+  http: IngestHttp;
+  /** Rejects unless Redis and Redpanda both answer (tech spec §5 readiness). */
+  ready: () => Promise<void>;
+}
+
+export function wireIngest(parts: IngestParts): WiredIngest {
+  const { db, redis, producer, logger, clock } = parts;
+  const warn = (what: string) => (error: unknown) => {
+    logger.warn({ err: error }, what);
+  };
+  const authenticator = createAuthenticator({
+    cache: createApiKeyCache(redis),
+    resolve: (hash) => db.resolveApiKey(hash),
+    clock,
+    onCacheError: warn('api key cache unavailable; using PostgreSQL'),
+  });
+  const ingest = createIngest({
+    limits: createTenantLimits({
+      clock,
+      load: (tenantId) => db.withTenantTx(tenantId, (tx) => loadTenantLimits(tx, tenantId)),
+    }),
+    limiter: createRateLimiter({
+      redis,
+      instances: parts.instances,
+      onFallback: warn('rate limiter using the in-process fallback'),
+    }),
+    customers: createCustomerResolver({
+      cache: createCustomerCache(redis),
+      load: (tenantId, externalId) =>
+        db.withTenantTx(tenantId, (tx) => loadCustomerAcceptance(tx, tenantId, externalId)),
+      onCacheError: warn('customer cache unavailable; using PostgreSQL'),
+    }),
+    producer,
+    maxEvents: parts.maxEvents,
+    onRejectionsLost: warn('rejection records not written'),
+  });
+  const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
+  return {
+    http: createIngestHttp({
+      authenticator,
+      ingest,
+      clock,
+      maxBodyBytes: parts.maxBodyBytes,
+      logger,
+    }),
+    ready: async () => {
+      await Promise.all([pingRedis.ping(), producer.ping(TOPICS.eventsRaw)]);
+    },
+  };
+}

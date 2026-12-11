@@ -26,6 +26,8 @@ export interface LogMessage {
 export interface LogProducer {
   /** Rejects if any message is not acknowledged within message.timeout.ms; the caller answers 503. */
   send(topic: string, messages: LogMessage[]): Promise<void>;
+  /** Readiness (tech spec §5): rejects unless the broker answers a metadata request for `topic`. */
+  ping(topic: string, timeoutMs?: number): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -54,11 +56,20 @@ export async function connectProducer({
     kafkaJS: { logger: kafkaLogger(logger) },
   });
   await producer.connect();
+  // Shares the producer's connection; connected on first use.
+  const admin = producer.dependentAdmin();
+  let adminConnected: Promise<void> | undefined;
   return {
     async send(topic, messages) {
       await producer.send({ topic, messages });
     },
+    async ping(topic, timeoutMs = 2000) {
+      adminConnected ??= admin.connect();
+      await adminConnected;
+      await admin.fetchTopicMetadata({ topics: [topic], timeout: timeoutMs });
+    },
     async disconnect() {
+      if (adminConnected) await admin.disconnect();
       await producer.disconnect();
     },
   };

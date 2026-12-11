@@ -54,3 +54,17 @@ export async function loadCustomerAcceptance(
         : null,
   };
 }
+
+/** tenants.ingest_rate_per_s and ingest_burst (open question Q7), inside withTenantTx. */
+export async function loadTenantLimits(
+  tx: Tx,
+  tenantId: string,
+): Promise<{ ratePerSecond: number; burst: number }> {
+  const { rows } = await tx.query<{ ingest_rate_per_s: number; ingest_burst: number }>(
+    'SELECT ingest_rate_per_s, ingest_burst FROM tenants WHERE id = $1',
+    [tenantId],
+  );
+  const row = rows[0];
+  if (!row) throw new Error('tenant not visible in this transaction');
+  return { ratePerSecond: row.ingest_rate_per_s, burst: row.ingest_burst };
+}

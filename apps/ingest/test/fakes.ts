@@ -92,6 +92,7 @@ export function fakeProducer(fail: (topic: string) => boolean = () => false): Lo
       sent.push({ topic, messages });
       return Promise.resolve();
     },
+    ping: () => Promise.resolve(),
     disconnect: () => Promise.resolve(),
   };
 }

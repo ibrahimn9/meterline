@@ -33,6 +33,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # Apps compile with tsc (Nest decorators); the emit config differs from typecheck's.
+      - run: pnpm build
 
   unit:
     name: unit + property
