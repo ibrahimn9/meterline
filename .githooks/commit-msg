@@ -1,0 +1,34 @@
+#!/bin/sh
+# Meterline commit-msg hook (see CLAUDE.md §4).
+# 1. Ibrahim Hamdani is the only allowed author and committer.
+# 2. No co-author trailers and no AI attribution in messages.
+# To change the allowed email (for example to a GitHub noreply address),
+# edit ALLOWED_EMAIL here and run: git config user.email <new email>
+
+ALLOWED_NAME="Ibrahim Hamdani"
+ALLOWED_EMAIL="105519158+ibrahimn9@users.noreply.github.com"
+ALLOWED="$ALLOWED_NAME <$ALLOWED_EMAIL>"
+
+msg_file="$1"
+
+if grep -qiE '^[[:space:]]*co-authored-by:' "$msg_file"; then
+  echo "commit-msg: Co-Authored-By trailers are not allowed in this repository." >&2
+  exit 1
+fi
+
+if grep -qiE 'generated (with|by) .*claude|claude code|noreply@anthropic\.com' "$msg_file"; then
+  echo "commit-msg: AI attribution is not allowed in commit messages." >&2
+  exit 1
+fi
+
+author=$(git var GIT_AUTHOR_IDENT | sed 's/>.*/>/')
+committer=$(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')
+
+if [ "$author" != "$ALLOWED" ] || [ "$committer" != "$ALLOWED" ]; then
+  echo "commit-msg: author/committer must be '$ALLOWED'." >&2
+  echo "  author:    $author" >&2
+  echo "  committer: $committer" >&2
+  exit 1
+fi
+
+exit 0
