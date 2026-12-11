@@ -14,10 +14,12 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "test:unit": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration",
+    "secrets:scan": "sh scripts/gitleaks.sh",
+    "audit:deps": "pnpm audit --audit-level high",
+    "ci:local": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:integration && pnpm secrets:scan && pnpm audit:deps",
     "stack:up": "sh scripts/stack.sh up",
     "stack:down": "sh scripts/stack.sh down",
-    "db:migrate": "node --env-file-if-exists=infra/compose/.env packages/db/src/cli/migrate.ts",
-    "ci:local": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:integration"
+    "db:migrate": "node --env-file-if-exists=infra/compose/.env packages/db/src/cli/migrate.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
