@@ -24,5 +24,15 @@ export default defineConfig({
         },
       },
     ],
+    coverage: {
+      provider: 'v8',
+      // Unit coverage gates the pure domain; the other packages are covered by integration tests.
+      include: ['packages/domain/src/**/*.ts'],
+      reporter: ['text-summary', 'text'],
+      // NFR-MNT-02: at least 90% of lines in the pricing and invoicing domain.
+      thresholds: {
+        'packages/domain/src/**': { lines: 90, statements: 90, functions: 90, branches: 90 },
+      },
+    },
   },
 });

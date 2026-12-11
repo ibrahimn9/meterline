@@ -60,6 +60,21 @@ describe('import boundaries (tech spec §2)', () => {
     ]);
   });
 
+  it('keeps decimal.js inside packages/domain, which configures its precision', async () => {
+    const code = "import { Decimal } from 'decimal.js';";
+    for (const file of [
+      'packages/db/src/x.ts',
+      'packages/clickhouse/src/x.ts',
+      'packages/contracts/src/x.ts',
+      'apps/worker/src/x.ts',
+    ]) {
+      expect(await messagesFor(file, code), file).toEqual([
+        expect.stringMatching(/Use Decimal from @meterline\/domain/),
+      ]);
+    }
+    expect(await messagesFor('packages/domain/src/money/decimal.ts', code)).toEqual([]);
+  });
+
   it('forbids packages from importing apps and apps from importing each other', async () => {
     const code = "import { x } from '@meterline/worker';";
     for (const file of [

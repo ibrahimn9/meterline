@@ -22,6 +22,11 @@ const ONLY_CLICKHOUSE = 'Only packages/clickhouse may talk to ClickHouse (tech s
 
 const pgDrivers: Pattern = { regex: '^(pg|pg-[a-z-]+|kysely)(/|$)', message: ONLY_DB };
 const chClient: Pattern = { regex: '^@clickhouse/', message: ONLY_CLICKHOUSE };
+const decimalJs: Pattern = {
+  regex: '^decimal\\.js(/|$)',
+  message:
+    "Use Decimal from @meterline/domain: decimal.js's own default precision is 20 digits, not 40 (ADR-004).",
+};
 const packagesNotApps = noAppImports('Packages never import apps (tech spec §2).');
 const appsNotApps = noAppImports('Apps do not import other apps; share code through packages.');
 
@@ -49,23 +54,23 @@ export const boundaryConfigs: Linter.Config[] = [
   {
     name: 'meterline/boundaries/db',
     files: ['packages/db/**'],
-    rules: restrict([chClient, packagesNotApps]),
+    rules: restrict([chClient, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/clickhouse',
     files: ['packages/clickhouse/**'],
-    rules: restrict([pgDrivers, packagesNotApps]),
+    rules: restrict([pgDrivers, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/other-packages',
     files: ['packages/**'],
     ignores: ['packages/domain/src/**', 'packages/db/**', 'packages/clickhouse/**'],
-    rules: restrict([pgDrivers, chClient, packagesNotApps]),
+    rules: restrict([pgDrivers, chClient, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/apps',
     files: ['apps/**'],
-    rules: restrict([pgDrivers, chClient, appsNotApps]),
+    rules: restrict([pgDrivers, chClient, decimalJs, appsNotApps]),
   },
 ];
 
