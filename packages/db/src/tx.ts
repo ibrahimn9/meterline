@@ -1,0 +1,115 @@
+import pg from 'pg';
+
+export type Row = pg.QueryResultRow;
+
+/** The only way application code reaches PostgreSQL: a query inside an open transaction. */
+export interface Tx {
+  query<R extends Row = Row>(text: string, values?: readonly unknown[]): Promise<pg.QueryResult<R>>;
+}
+
+export interface Db {
+  /**
+   * Runs `work` in a transaction that sees only `tenantId`'s rows (ADR-009): the setting is
+   * transaction-local, so a pooled connection never carries it into the next unit of work.
+   */
+  withTenantTx<T>(tenantId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Runs `work` as meterline_system, with no tenant set (cross-tenant schedulers). */
+  withSystemTx<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+  end(): Promise<void>;
+}
+
+export interface DbOptions {
+  /** meterline_app login (DATABASE_URL). */
+  appUrl: string;
+  /** meterline_system login (DATABASE_SYSTEM_URL); only processes that need it pass it. */
+  systemUrl?: string;
+  maxConnections?: number;
+  /** Errors of idle pooled connections (e.g. the server restarted). Without it they crash the process. */
+  onIdleClientError?: (error: Error) => void;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class TransactionClosedError extends Error {
+  constructor() {
+    super('query on a transaction that has already ended; await all queries inside the callback');
+    this.name = 'TransactionClosedError';
+  }
+}
+
+async function inTransaction<T>(
+  pool: pg.Pool,
+  setup: (client: pg.PoolClient) => Promise<unknown>,
+  work: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  let open = true;
+  // A query issued after the callback returned would run on a connection already handed to
+  // someone else, possibly inside another tenant's transaction. Refuse it.
+  const tx: Tx = {
+    query: (text, values) => {
+      if (!open) return Promise.reject(new TransactionClosedError());
+      return client.query(text, values as unknown[] | undefined);
+    },
+  };
+  let discard: Error | undefined;
+  try {
+    await client.query('BEGIN');
+    try {
+      await setup(client);
+      const result = await work(tx);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        discard = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
+      }
+      throw error;
+    }
+  } finally {
+    open = false;
+    // A connection whose rollback failed is in an unknown state: destroy it instead of reusing it.
+    client.release(discard);
+  }
+}
+
+export function createDb({
+  appUrl,
+  systemUrl,
+  maxConnections = 10,
+  onIdleClientError,
+}: DbOptions): Db {
+  const appPool = new pg.Pool({ connectionString: appUrl, max: maxConnections });
+  const systemPool = systemUrl
+    ? new pg.Pool({ connectionString: systemUrl, max: Math.min(maxConnections, 2) })
+    : undefined;
+  if (onIdleClientError) {
+    appPool.on('error', onIdleClientError);
+    systemPool?.on('error', onIdleClientError);
+  }
+
+  return {
+    withTenantTx(tenantId, work) {
+      if (!UUID.test(tenantId)) {
+        return Promise.reject(new TypeError('withTenantTx needs a tenant id (uuid)'));
+      }
+      // set_config(..., true) is SET LOCAL with a bind parameter.
+      return inTransaction(
+        appPool,
+        (client) => client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]),
+        work,
+      );
+    },
+    withSystemTx(work) {
+      if (!systemPool) {
+        return Promise.reject(new Error('withSystemTx needs systemUrl (DATABASE_SYSTEM_URL)'));
+      }
+      return inTransaction(systemPool, () => Promise.resolve(), work);
+    },
+    async end() {
+      await Promise.all([appPool.end(), systemPool?.end()]);
+    },
+  };
+}

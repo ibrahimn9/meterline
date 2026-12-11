@@ -1,0 +1,50 @@
+import { createHash } from 'node:crypto';
+
+import type { Tx } from './tx.ts';
+
+export interface RegistryEntry {
+  transactionId: string;
+  customerId: string;
+  eventTs: Date;
+}
+
+export interface RegistryOutcome {
+  txnKey: string;
+  /** true: first time this (tenant, transaction_id) was seen; false: a duplicate (counted). */
+  inserted: boolean;
+}
+
+/** LLD 1 §3.5: txn_key = first 16 bytes of SHA-256(transaction_id) as uuid. */
+export function txnKey(transactionId: string): string {
+  const hex = createHash('sha256').update(transactionId, 'utf8').digest('hex').slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * The registry's insert-or-count statement (ADR-003 layer 2, LLD 1 §3.5, ADR-013), for one tenant's
+ * events inside `withTenantTx(tenantId, …)`. Entries must have distinct transaction ids: the sink
+ * removes in-batch duplicates first (LLD 3 §3.1), and PostgreSQL rejects an upsert that touches
+ * the same row twice.
+ */
+export async function registerEvents(
+  tx: Tx,
+  tenantId: string,
+  entries: readonly RegistryEntry[],
+): Promise<RegistryOutcome[]> {
+  if (entries.length === 0) return [];
+  const { rows } = await tx.query<{ txn_key: string; inserted: boolean }>(
+    `INSERT INTO event_registry AS r (tenant_id, txn_key, customer_id, event_ts)
+     SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::timestamptz[])
+     ON CONFLICT (tenant_id, txn_key) DO UPDATE
+       SET duplicate_count = r.duplicate_count + 1,
+           last_duplicate_at = now()
+     RETURNING txn_key, (r.duplicate_count = 0) AS inserted`,
+    [
+      entries.map(() => tenantId),
+      entries.map((entry) => txnKey(entry.transactionId)),
+      entries.map((entry) => entry.customerId),
+      entries.map((entry) => entry.eventTs),
+    ],
+  );
+  return rows.map((row) => ({ txnKey: row.txn_key, inserted: row.inserted }));
+}
