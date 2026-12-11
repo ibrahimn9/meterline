@@ -284,12 +284,31 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/redis:
+    dependencies:
+      '@redis/client':
+        specifier: 6.4.0
+        version: 6.4.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../testing
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/testing:
     dependencies:
       '@testcontainers/clickhouse':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/postgresql':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.4)
+      '@testcontainers/redis':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/redpanda':
@@ -490,6 +509,18 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -599,6 +630,9 @@ packages:
 
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
+
+  '@testcontainers/redis@12.2.2':
+    resolution: {integrity: sha512-Qf4l5sVKo7sxOBMfQYjLYMSIgsZU6Ia0jYsuH9jFoLJhJXInZoALjBjkCicFaHUvmqvm3RCdv0Cd9sntrAH14w==}
 
   '@testcontainers/redpanda@12.2.2':
     resolution: {integrity: sha512-YZN+9TVG6nUeyJzKEmW5hGaOo/30hFuiZwHhTlcwOR4+ho4PffY7lKVc5Oh3ES5Ucgxk8vz7+BXihM2c3CpqBA==}
@@ -2109,6 +2143,8 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
+  '@redis/client@6.4.0': {}
+
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
 
@@ -2171,6 +2207,15 @@ snapshots:
       - supports-color
 
   '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)':
+    dependencies:
+      testcontainers: 12.2.2(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
+
+  '@testcontainers/redis@12.2.2(bare-buffer@3.7.4)':
     dependencies:
       testcontainers: 12.2.2(bare-buffer@3.7.4)
     transitivePeerDependencies:

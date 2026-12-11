@@ -60,6 +60,21 @@ describe('import boundaries (tech spec §2)', () => {
     ]);
   });
 
+  it('keeps the Redis client inside packages/redis', async () => {
+    const code = "import { createClient } from '@redis/client';";
+    expect(await messagesFor('packages/redis/src/client.ts', code)).toEqual([]);
+    for (const file of ['packages/db/src/x.ts', 'packages/log/src/x.ts', 'apps/ingest/src/x.ts']) {
+      for (const mod of ['@redis/client', 'redis', 'ioredis']) {
+        expect(await messagesFor(file, `import x from '${mod}';`), `${file} → ${mod}`).toEqual([
+          expect.stringMatching(/Only packages\/redis may talk to Redis/),
+        ]);
+      }
+    }
+    expect(await messagesFor('packages/redis/src/x.ts', "import pg from 'pg';")).toEqual([
+      expect.stringMatching(/Only packages\/db/),
+    ]);
+  });
+
   it('keeps decimal.js inside packages/domain, which configures its precision', async () => {
     const code = "import { Decimal } from 'decimal.js';";
     for (const file of [

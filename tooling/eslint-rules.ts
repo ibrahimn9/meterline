@@ -19,9 +19,11 @@ const noAppImports = (message: string): Pattern => ({
 const ONLY_DB =
   'Only packages/db may talk to PostgreSQL (tech spec §2). Use withTenantTx / withSystemTx.';
 const ONLY_CLICKHOUSE = 'Only packages/clickhouse may talk to ClickHouse (tech spec §2).';
+const ONLY_REDIS = 'Only packages/redis may talk to Redis.';
 
 const pgDrivers: Pattern = { regex: '^(pg|pg-[a-z-]+|kysely)(/|$)', message: ONLY_DB };
 const chClient: Pattern = { regex: '^@clickhouse/', message: ONLY_CLICKHOUSE };
+const redisClient: Pattern = { regex: '^(@redis/|redis$|ioredis$)', message: ONLY_REDIS };
 const decimalJs: Pattern = {
   regex: '^decimal\\.js(/|$)',
   message:
@@ -54,23 +56,33 @@ export const boundaryConfigs: Linter.Config[] = [
   {
     name: 'meterline/boundaries/db',
     files: ['packages/db/**'],
-    rules: restrict([chClient, decimalJs, packagesNotApps]),
+    rules: restrict([chClient, redisClient, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/clickhouse',
     files: ['packages/clickhouse/**'],
-    rules: restrict([pgDrivers, decimalJs, packagesNotApps]),
+    rules: restrict([pgDrivers, redisClient, decimalJs, packagesNotApps]),
+  },
+  {
+    name: 'meterline/boundaries/redis',
+    files: ['packages/redis/**'],
+    rules: restrict([pgDrivers, chClient, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/other-packages',
     files: ['packages/**'],
-    ignores: ['packages/domain/src/**', 'packages/db/**', 'packages/clickhouse/**'],
-    rules: restrict([pgDrivers, chClient, decimalJs, packagesNotApps]),
+    ignores: [
+      'packages/domain/src/**',
+      'packages/db/**',
+      'packages/clickhouse/**',
+      'packages/redis/**',
+    ],
+    rules: restrict([pgDrivers, chClient, redisClient, decimalJs, packagesNotApps]),
   },
   {
     name: 'meterline/boundaries/apps',
     files: ['apps/**'],
-    rules: restrict([pgDrivers, chClient, decimalJs, appsNotApps]),
+    rules: restrict([pgDrivers, chClient, redisClient, decimalJs, appsNotApps]),
   },
 ];
 
