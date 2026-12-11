@@ -223,6 +223,13 @@ describe('readBatch (400 cases, LLD 3 §1)', () => {
     expect(readBatch({ events: [] }).ok).toBe(false);
   });
 
+  it('takes a lower configured maximum (INGEST_MAX_BATCH)', () => {
+    expect(readBatch({ events: [{}, {}, {}] }, 2)).toEqual({
+      ok: false,
+      detail: 'events must hold 1 to 2 events; got 3',
+    });
+  });
+
   it.each([
     [[], 'body must be a JSON object'],
     [{}, 'events must be an array'],

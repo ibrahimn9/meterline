@@ -162,16 +162,17 @@ function reject(reason: RejectionReason, detail: string, transactionId: string |
 /** The batch envelope `{ "events": [...] }`; a failure here is a 400 for the whole request. */
 export function readBatch(
   body: unknown,
+  maxEvents: number = INGEST_LIMITS.maxEventsPerBatch,
 ): { ok: true; events: unknown[] } | { ok: false; detail: string } {
   if (!isJsonObject(body)) return { ok: false, detail: 'body must be a JSON object' };
   const unknown = Object.keys(body).filter((key) => key !== 'events');
   if (unknown.length > 0) return { ok: false, detail: `unknown field ${unknown.join(', ')}` };
   const { events } = body;
   if (!Array.isArray(events)) return { ok: false, detail: 'events must be an array' };
-  if (events.length === 0 || events.length > INGEST_LIMITS.maxEventsPerBatch) {
+  if (events.length === 0 || events.length > maxEvents) {
     return {
       ok: false,
-      detail: `events must hold 1 to ${String(INGEST_LIMITS.maxEventsPerBatch)} events; got ${String(events.length)}`,
+      detail: `events must hold 1 to ${String(maxEvents)} events; got ${String(events.length)}`,
     };
   }
   return { ok: true, events };
