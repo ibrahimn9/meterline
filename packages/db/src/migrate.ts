@@ -142,4 +142,8 @@ async function bootstrap(client: pg.Client, options: MigrateOptions): Promise<vo
   );
   await client.query('GRANT CREATE, USAGE ON SCHEMA public TO meterline_owner');
   await client.query('GRANT USAGE ON SCHEMA public TO meterline_app, meterline_system');
+  // PostgreSQL requires a function's new owner to hold CREATE on its schema (ADR-015).
+  // meterline_resolver cannot log in and only meterline_owner, which already has CREATE,
+  // can become it, so this widens nothing.
+  await client.query('GRANT CREATE, USAGE ON SCHEMA public TO meterline_resolver');
 }

@@ -9,3 +9,8 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   CREATE ROLE meterline_system LOGIN NOBYPASSRLS; -- cron schedulers that scan across tenants
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  CREATE ROLE meterline_resolver NOLOGIN NOBYPASSRLS; -- owns pre-tenant lookup functions (ADR-015)
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- The owner creates those functions and hands them to the resolver role.
+GRANT meterline_resolver TO meterline_owner;

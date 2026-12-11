@@ -15,7 +15,20 @@ export interface Db {
   withTenantTx<T>(tenantId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
   /** Runs `work` as meterline_system, with no tenant set (cross-tenant schedulers). */
   withSystemTx<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+  /**
+   * Finds an API key by the SHA-256 of the full key, before any tenant is known (ADR-015).
+   * Returns revoked and expired keys too: the caller decides, and can cache the answer.
+   */
+  resolveApiKey(keyHash: Uint8Array): Promise<ApiKeyRecord | null>;
   end(): Promise<void>;
+}
+
+export interface ApiKeyRecord {
+  keyId: string;
+  tenantId: string;
+  scope: 'ingest' | 'admin';
+  expiresAt: Date | null;
+  revokedAt: Date | null;
 }
 
 export interface DbOptions {
@@ -107,6 +120,25 @@ export function createDb({
         return Promise.reject(new Error('withSystemTx needs systemUrl (DATABASE_SYSTEM_URL)'));
       }
       return inTransaction(systemPool, () => Promise.resolve(), work);
+    },
+    async resolveApiKey(keyHash) {
+      const { rows } = await appPool.query<{
+        key_id: string;
+        tenant_id: string;
+        scope: 'ingest' | 'admin';
+        expires_at: Date | null;
+        revoked_at: Date | null;
+      }>('SELECT * FROM resolve_api_key($1)', [Buffer.from(keyHash)]);
+      const row = rows[0];
+      return row
+        ? {
+            keyId: row.key_id,
+            tenantId: row.tenant_id,
+            scope: row.scope,
+            expiresAt: row.expires_at,
+            revokedAt: row.revoked_at,
+          }
+        : null;
     },
     async end() {
       await Promise.all([appPool.end(), systemPool?.end()]);

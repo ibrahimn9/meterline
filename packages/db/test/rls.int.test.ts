@@ -40,7 +40,10 @@ describe('row-level security catalog (ADR-009)', () => {
       policies: string[];
     }>(
       `SELECT c.relname AS table, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
-              array(SELECT polname::text FROM pg_policy WHERE polrelid = c.oid) AS policies
+              array(SELECT polname || ' to ' || array_to_string(array(
+                        SELECT CASE WHEN r = 0 THEN 'public' ELSE pg_get_userbyid(r)::text END
+                        FROM unnest(polroles) AS r), ',')
+                    FROM pg_policy WHERE polrelid = c.oid ORDER BY polname) AS policies
        FROM pg_class c WHERE c.relname = ANY($1)`,
       [tables.map((x) => x.table)],
     );
@@ -49,7 +52,11 @@ describe('row-level security catalog (ADR-009)', () => {
         table: row.table,
         enabled: true,
         forced: true,
-        policies: ['tenant_isolation'],
+        // The only extra policy: api_keys readable by the resolver role (ADR-015).
+        policies:
+          row.table === 'api_keys'
+            ? ['api_key_resolver to meterline_resolver', 'tenant_isolation to public']
+            : ['tenant_isolation to public'],
       });
     }
   });
@@ -62,6 +69,7 @@ describe('row-level security catalog (ADR-009)', () => {
     expect(roles).toEqual([
       { rolname: 'meterline_app', rolsuper: false, rolbypassrls: false, rolcanlogin: true },
       { rolname: 'meterline_owner', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
+      { rolname: 'meterline_resolver', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
       { rolname: 'meterline_system', rolsuper: false, rolbypassrls: false, rolcanlogin: true },
     ]);
     const { rows: owners } = await t.admin.query<{ owner: string }>(
