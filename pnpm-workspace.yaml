@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - correctness
 
 # Install scripts are denied unless listed as true. These three come from the Docker client used
 # by testcontainers: ssh2 and cpu-features only build optional native speed-ups (pure-JS fallback),

@@ -46,6 +46,10 @@ export async function startBatchConsumer(options: BatchConsumerOptions): Promise
     'client.id': options.clientId,
     'fetch.wait.max.ms': options.maxWaitMs ?? 250,
     'js.consumer.max.batch.size': options.maxBatchSize ?? 5000,
+    // librdkafka waits 45 s by default before a crashed member's partitions move. Heartbeats run on
+    // a background thread, so a long batch does not count against this (max.poll.interval.ms does).
+    'session.timeout.ms': 10_000,
+    'heartbeat.interval.ms': 3000,
     kafkaJS: {
       groupId: options.groupId,
       // Offsets are committed only after a batch is stored; never by a timer.

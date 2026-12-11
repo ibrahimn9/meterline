@@ -1,0 +1,23 @@
+{
+  "name": "@meterline/correctness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Replay correctness harness (tech spec §6.3): NFR-COR-01/02, NFR-REL-01.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "replay": "node src/replay.ts"
+  },
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "1.11.1",
+    "@meterline/clickhouse": "workspace:*",
+    "@meterline/db": "workspace:*",
+    "@meterline/log": "workspace:*",
+    "@meterline/observability": "workspace:*",
+    "@meterline/testing": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

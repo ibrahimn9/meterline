@@ -116,6 +116,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Run the sink against the dev stack (after `pnpm build`; its own port for health) | `PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
+| Replay correctness harness, scaled (needs Docker and `pnpm build`; `--events`, `--report <file>`, `--no-chaos`) | `pnpm correctness:replay` |
 | Secrets scan of the git history (gitleaks in Docker) | `pnpm secrets:scan` |
 | Dependency audit (fails on high/critical) | `pnpm audit:deps` |
 | Everything CI runs, in CI order | `pnpm ci:local` |
