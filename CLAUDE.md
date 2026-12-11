@@ -9,7 +9,7 @@ The design was researched and decided before any code was written. Do not re-des
 Order of authority (higher wins when two documents disagree):
 
 1. Ibrahim's instructions in the current session.
-2. `system-design/01-architecture/adr/` (ADR-001 … ADR-016): decisions and their reasons.
+2. `system-design/01-architecture/adr/` (ADR-001 … ADR-017): decisions and their reasons.
 3. `system-design/03-lld/`: exact schemas, algorithms, API contract.
 4. `system-design/04-technical-specification/technical-specification.md`: stack, repo layout, conventions, testing, CI/CD.
 5. `system-design/02-hld/hld.md` and `01-architecture/architecture-overview.md`.
@@ -152,7 +152,7 @@ Before each commit, run at least format, lint, typecheck and the tests of the pa
 **Changing the design**
 - Small, local deviations (naming, a helper, an extra index): do them and mention them in the commit body.
 - Anything that changes behaviour, a schema, an API contract, a requirement or an ADR: stop and ask Ibrahim first. If he agrees, write `ADR-0NN` (next free number, same format as the existing ADRs), update the affected LLD/requirement text and the change history in `requirements/README.md`, and commit the docs together with the code.
-- Open question Q9 (BR-57, negative invoice subtotals) is not decided. Ask Ibrahim before implementing that path in M4.
+- Negative invoice subtotals follow BR-57 (ADR-017, Q9 resolved 2026-12-12): total 0, remainder carried to the next invoice, alert when none follows.
 
 ## 7. Progress notes
 
