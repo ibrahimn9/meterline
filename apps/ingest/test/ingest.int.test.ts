@@ -218,7 +218,11 @@ describe('refusals (LLD 3 §1 status table)', () => {
       'UPDATE tenants SET ingest_rate_per_s = 1, ingest_burst = 2 WHERE id = $1',
       [b.tenantId],
     );
+    // A request larger than the burst passes once on the full allowance (ADR-016) …
     const body = JSON.stringify({ events: [event('1'), event('2'), event('3')] });
+    const first = await request('POST', '/v1/events/batch', { token: 'key-GLOBEX', body });
+    expect(first.statusCode).toBe(202);
+    // … and is charged in full, so the next one waits.
     const res = await request('POST', '/v1/events/batch', { token: 'key-GLOBEX', body });
     expect(res.statusCode).toBe(429);
     expect(Number(res.headers['retry-after'])).toBeGreaterThanOrEqual(1);

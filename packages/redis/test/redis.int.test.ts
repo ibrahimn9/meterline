@@ -133,6 +133,19 @@ describe('GCRA rate limiter (LLD 3 §2.2, FR-ING-08)', () => {
     expect(await limiter.take(b, 1000, limit)).toEqual({ allowed: true });
   });
 
+  it('lets a request larger than the burst through only on a full allowance (ADR-016)', async () => {
+    const limiter = createRateLimiter({ redis });
+    const tenant = randomUUID();
+    const limit = { ratePerSecond: 0.001, burst: 500 };
+    expect(await limiter.take(tenant, 1000, limit)).toEqual({ allowed: true });
+    expect((await limiter.take(tenant, 1000, limit)).allowed).toBe(false);
+    expect((await limiter.take(tenant, 1, limit)).allowed).toBe(false);
+    // A partly used allowance is not enough for an oversized request either.
+    const other = randomUUID();
+    expect(await limiter.take(other, 1, limit)).toEqual({ allowed: true });
+    expect((await limiter.take(other, 1000, limit)).allowed).toBe(false);
+  });
+
   it('is atomic: 100 concurrent single events against a burst of 20 let exactly 20 through', async () => {
     const limiter = createRateLimiter({ redis });
     const tenant = randomUUID();

@@ -2,6 +2,10 @@
  * Generic cell rate algorithm (LLD 3 §2.2), in microseconds. A tenant may send `burst` events at
  * once and `ratePerSecond` events per second after that. `tat` is the theoretical arrival time:
  * when the tenant's allowance would be fully used up at the sustained rate.
+ *
+ * A request costing more than `burst` (a batch larger than the tenant's burst, or the per-instance
+ * fallback's burst / instances) is allowed only when the allowance is full, and charged in full
+ * (ADR-016): plain GCRA would refuse it forever, and the sustained rate still holds.
  */
 export interface RateLimit {
   ratePerSecond: number;
@@ -30,7 +34,7 @@ export function gcraStep(
   const interval = emissionIntervalUs(limit);
   const tat = Math.max(storedTat ?? nowUs, nowUs);
   const newTat = tat + cost * interval;
-  const allowAt = newTat - limit.burst * interval;
+  const allowAt = newTat - Math.max(limit.burst, cost) * interval;
   if (allowAt > nowUs) {
     return {
       result: { allowed: false, retryAfterSeconds: Math.ceil((allowAt - nowUs) / 1_000_000) },
@@ -47,8 +51,8 @@ export function gcraStep(
  */
 export const GCRA_SCRIPT = `
 local interval = tonumber(ARGV[1])
-local tolerance = tonumber(ARGV[2])
 local cost = tonumber(ARGV[3])
+local tolerance = math.max(tonumber(ARGV[2]), cost * interval)
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000000 + tonumber(t[2])
 local tat = tonumber(redis.call('GET', KEYS[1])) or now
