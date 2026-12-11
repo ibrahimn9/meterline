@@ -15,7 +15,10 @@ export default defineConfig({
           name: 'integration',
           include: ['{apps,packages}/**/*.int.test.ts'],
           exclude: ['**/node_modules/**'],
-          globalSetup: ['packages/db/test/global-setup.ts'],
+          globalSetup: [
+            'packages/db/test/global-setup.ts',
+            'packages/clickhouse/test/global-setup.ts',
+          ],
           testTimeout: 30_000,
           hookTimeout: 120_000,
         },

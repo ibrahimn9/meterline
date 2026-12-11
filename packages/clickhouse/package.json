@@ -1,0 +1,18 @@
+{
+  "name": "@meterline/clickhouse",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@clickhouse/client": "1.26.0"
+  },
+  "devDependencies": {
+    "@meterline/testing": "workspace:*"
+  }
+}

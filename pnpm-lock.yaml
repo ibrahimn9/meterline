@@ -210,6 +210,16 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
 
+  packages/clickhouse:
+    dependencies:
+      '@clickhouse/client':
+        specifier: 1.26.0
+        version: 1.26.0
+    devDependencies:
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../testing
+
   packages/db:
     dependencies:
       '@meterline/observability':
@@ -237,6 +247,9 @@ importers:
 
   packages/testing:
     dependencies:
+      '@testcontainers/clickhouse':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
@@ -254,6 +267,10 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@clickhouse/client@1.26.0':
+    resolution: {integrity: sha512-3utFAT/UXuGpiX4TyqOAmaxq+Qt8mi82Fyyt2ZJk9pVGc70UASSVavkVM03Sm4KC0ij1Z6iE4Z/3YbbO1tJI0A==}
+    engines: {node: '>=22'}
 
   '@eslint-community/eslint-utils@4.10.1':
     resolution: {integrity: sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==}
@@ -500,6 +517,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@testcontainers/clickhouse@12.2.2':
+    resolution: {integrity: sha512-Om+K/f5VJ1KhJNGSFGBn97bre1xOwqyubjsRv62Tmd/hK+T1PK5sf6kq2Lnwb8/rRwyaQqawKcaFcHK8wEWbcw==}
 
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
@@ -1702,6 +1722,8 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@clickhouse/client@1.26.0': {}
+
   '@eslint-community/eslint-utils@4.10.1(eslint@10.16.0)':
     dependencies:
       eslint: 10.16.0
@@ -1885,6 +1907,15 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@testcontainers/clickhouse@12.2.2(bare-buffer@3.7.4)':
+    dependencies:
+      testcontainers: 12.2.2(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
 
   '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)':
     dependencies:
