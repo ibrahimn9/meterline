@@ -1,0 +1,7 @@
+# The design documents are written by hand; Prettier would re-wrap their tables.
+*.md
+planning/
+requirements/
+system-design/
+pnpm-lock.yaml
+coverage/
