@@ -1,0 +1,21 @@
+{
+  "name": "@meterline/log",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Redpanda producer and consumer wrappers, topic names, message keys and the envelope codec (ADR-005).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "1.11.1",
+    "@meterline/contracts": "workspace:*",
+    "@meterline/observability": "workspace:*"
+  },
+  "devDependencies": {
+    "@meterline/testing": "workspace:*"
+  }
+}

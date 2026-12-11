@@ -18,6 +18,7 @@ export default defineConfig({
           globalSetup: [
             'packages/db/test/global-setup.ts',
             'packages/clickhouse/test/global-setup.ts',
+            'packages/log/test/global-setup.ts',
           ],
           testTimeout: 30_000,
           hookTimeout: 120_000,

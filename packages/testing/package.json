@@ -12,6 +12,7 @@
   "dependencies": {
     "@testcontainers/clickhouse": "12.2.2",
     "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/redpanda": "12.2.2",
     "testcontainers": "12.2.2"
   }
 }
