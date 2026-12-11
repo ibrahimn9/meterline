@@ -4,3 +4,4 @@ export type { Clock } from './clock.ts';
 export { DomainError } from './errors.ts';
 export * from './money/index.ts';
 export * from './periods/index.ts';
+export * from './pricing/index.ts';
