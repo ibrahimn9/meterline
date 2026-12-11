@@ -1,0 +1,10 @@
+<!-- Dev memory budget: the container is limited to 1.5 GB. -->
+<clickhouse>
+    <max_server_memory_usage>1200000000</max_server_memory_usage>
+    <mark_cache_size>268435456</mark_cache_size>
+    <index_mark_cache_size>67108864</index_mark_cache_size>
+    <uncompressed_cache_size>67108864</uncompressed_cache_size>
+    <logger>
+        <level>warning</level>
+    </logger>
+</clickhouse>

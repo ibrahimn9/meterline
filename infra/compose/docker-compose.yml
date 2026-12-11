@@ -1,0 +1,97 @@
+# Meterline dev stack. Memory limits are the laptop-sized version of HLD §5;
+# the VPS limits (demo / loadtest profiles) come with the deployment milestone.
+name: meterline
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in infra/compose/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/compose/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-meterline}
+    command: ['postgres', '-c', 'shared_buffers=128MB', '-c', 'max_connections=100']
+    ports: ['127.0.0.1:${POSTGRES_PORT:-15432}:5432']
+    volumes: ['pg-data:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    stop_grace_period: 30s
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.62.8-alpine
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-meterline}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:?set in infra/compose/.env}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set in infra/compose/.env}
+    ports: ['127.0.0.1:${CLICKHOUSE_HTTP_PORT:-18123}:8123']
+    volumes:
+      - ch-data:/var/lib/clickhouse
+      - ../clickhouse/config.d/memory.xml:/etc/clickhouse-server/config.d/meterline-memory.xml:ro
+      - ../clickhouse/init:/docker-entrypoint-initdb.d:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8123/ping | grep -q Ok']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    mem_limit: 1536m
+    stop_grace_period: 30s
+
+  redpanda:
+    image: redpandadata/redpanda:v26.2.8
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=768M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${REDPANDA_KAFKA_PORT:-19092}
+      - --set
+      - redpanda.auto_create_topics_enabled=false
+      - --default-log-level=warn
+    ports: ['127.0.0.1:${REDPANDA_KAFKA_PORT:-19092}:19092']
+    volumes:
+      - rp-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ['CMD-SHELL', "rpk cluster health | grep -Eq 'Healthy:.+true'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 1g
+    stop_grace_period: 30s
+
+  # One-shot topic bootstrap, run by `pnpm stack:up` after redpanda is healthy.
+  redpanda-init:
+    image: redpandadata/redpanda:v26.2.8
+    profiles: [tools]
+    depends_on:
+      redpanda: { condition: service_healthy }
+    entrypoint: ['/bin/bash', '/bootstrap/bootstrap-topics.sh']
+    environment:
+      RPK_BROKERS: redpanda:9092
+    volumes: ['../redpanda:/bootstrap:ro']
+
+  redis:
+    image: redis:8.8.6-alpine
+    command:
+      ['redis-server', '--maxmemory', '100mb', '--maxmemory-policy', 'allkeys-lru', '--save', '']
+    ports: ['127.0.0.1:${REDIS_PORT:-16379}:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 128m
+
+volumes:
+  pg-data:
+  ch-data:
+  rp-data:

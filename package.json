@@ -14,6 +14,8 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration --passWithNoTests",
+    "stack:up": "sh scripts/stack.sh up",
+    "stack:down": "sh scripts/stack.sh down",
     "ci:local": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:integration"
   },
   "devDependencies": {
