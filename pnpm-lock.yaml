@@ -223,6 +223,16 @@ importers:
         specifier: workspace:*
         version: link:../testing
 
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/db:
     dependencies:
       '@meterline/observability':

@@ -1,0 +1,19 @@
+{
+  "name": "@meterline/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wire contracts: ingest request and response, validation rules, the events.raw.v1 envelope, rejection records.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  }
+}
