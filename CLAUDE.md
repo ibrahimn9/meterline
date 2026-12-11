@@ -103,19 +103,23 @@ Do not start a second step while the first one is uncommitted.
 
 ## 5. Commands
 
-Keep this section up to date as scripts are created in M1. Every command below must work from the repo root.
+Keep this section up to date when scripts change. Every command below works from the repo root, in a shell where `nvm use` has selected Node 26 from `.nvmrc` (see §9).
 
 | Purpose | Command |
 |---|---|
 | Install | `pnpm install` |
-| Format check | `pnpm format:check` |
-| Lint (includes import-boundary rules) | `pnpm lint` |
-| Typecheck | `pnpm typecheck` |
-| Unit + property tests | `pnpm test:unit` |
-| Integration + isolation tests (Docker) | `pnpm test:integration` |
-| Everything CI runs | `pnpm ci:local` |
-| Dev stack up / down | `pnpm stack:up` / `pnpm stack:down` |
-| DB migrations | `pnpm db:migrate` |
+| Format check / fix | `pnpm format:check` / `pnpm format` |
+| Lint (includes import-boundary and money rules) | `pnpm lint` |
+| Typecheck (root + every package) | `pnpm typecheck` |
+| Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
+| Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
+| Secrets scan of the git history (gitleaks in Docker) | `pnpm secrets:scan` |
+| Dependency audit (fails on high/critical) | `pnpm audit:deps` |
+| Everything CI runs, in CI order | `pnpm ci:local` |
+| Dev stack up / down (creates `infra/compose/.env` from `.env.example` on first run) | `pnpm stack:up` / `pnpm stack:down` |
+| DB migrations against the dev stack (reads `infra/compose/.env`) | `pnpm db:migrate` |
+
+One test file: `pnpm exec vitest run --project unit <path>` (or `--project integration`).
 
 Before each commit, run at least format, lint, typecheck and the tests of the packages you touched. Before ending a milestone, run `pnpm ci:local`.
 
@@ -175,3 +179,4 @@ Report honestly. Say "not run" or "failed" when that is the truth. Never claim a
 
 - Dev laptop: 8 cores, 14 GB RAM, Docker 29 + Compose v2. The full stack (PG, ClickHouse, Redpanda, Redis) runs with the reduced dev memory limits from `infra/compose`. Run `pnpm stack:down` when you are done with a session.
 - Spec runtime is Node.js 26 LTS with pnpm via corepack. Pin it with `.nvmrc` and `engines`. If the machine has a different Node version, ask Ibrahim how to install it. Don't lower the spec.
+- Node 26 is installed with nvm (since 2026-12-11), but nvm's default alias stays 22 for other projects: run `nvm use` in the repo first. Node 25+ no longer bundles corepack, so corepack is installed globally under Node 26 and pnpm's version comes from `packageManager`.

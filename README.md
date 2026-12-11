@@ -9,4 +9,4 @@ Usage-based billing and metering engine: SaaS and AI companies send usage events
 | Planning | [planning/](planning/README.md) | Done (2026-12-11) |
 | Requirements | [requirements/](requirements/README.md) | Done (2026-12-11), updated by system design |
 | System design | [system-design/](system-design/README.md) | Done (2026-12-11) |
-| Implementation | — | Next |
+| Implementation | `apps/`, `packages/`, `infra/` | In progress: M1 foundations done (2026-12-11), M2 ingestion next. See [progress](planning/progress.md) |
