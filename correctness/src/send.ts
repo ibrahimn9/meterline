@@ -28,6 +28,8 @@ export interface SendResult {
   clientTimeouts: number;
   failedAttempts: Record<string, number>;
   durationMs: number;
+  /** Milliseconds of each request answered 202, as the client saw it. */
+  latenciesMs: number[];
 }
 
 const sleep = (ms: number) =>
@@ -66,6 +68,7 @@ export async function sendAll(options: SendOptions): Promise<SendResult> {
     clientTimeouts: 0,
     failedAttempts: {},
     durationMs: 0,
+    latenciesMs: [],
   };
   const fail = (kind: string) => {
     result.failedAttempts[kind] = (result.failedAttempts[kind] ?? 0) + 1;
@@ -88,6 +91,7 @@ export async function sendAll(options: SendOptions): Promise<SendResult> {
         },
         cutShort ? 1 + options.rng.int(20) : 30_000,
       );
+      const attemptStart = performance.now();
       try {
         const res = await fetch(options.url, {
           method: 'POST',
@@ -100,6 +104,7 @@ export async function sendAll(options: SendOptions): Promise<SendResult> {
         });
         const text = await res.text();
         if (res.status === 202) {
+          result.latenciesMs.push(performance.now() - attemptStart);
           const reply = JSON.parse(text) as IngestReply;
           const rejected = new Set(reply.rejected.map((r) => r.index));
           batch.forEach((event, index) => {

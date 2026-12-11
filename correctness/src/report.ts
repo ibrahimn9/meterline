@@ -19,12 +19,20 @@ export interface ReportInput {
   settings: { senders: number; batchSize: number; rate: number };
 }
 
+function percentile(sorted: number[], p: number): string {
+  if (sorted.length === 0) return 'n/a';
+  const index = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+  return (sorted[index] ?? 0).toFixed(1);
+}
+
 /** The markdown report of tech spec §6.3: counts, chaos log, timings. */
 export function renderReport(r: ReportInput): string {
   const pass = r.verified.checks.every((c) => c.pass);
   const failed = Object.entries(r.sent.failedAttempts)
     .map(([kind, n]) => `${kind} ${String(n)}`)
     .join(', ');
+  const latencies = [...r.sent.latenciesMs].sort((a, b) => a - b);
+  const sendS = r.sent.durationMs / 1000;
   return [
     `# Replay correctness run: ${pass ? 'PASS' : 'FAIL'}`,
     '',
@@ -40,7 +48,8 @@ export function renderReport(r: ReportInput): string {
     '## Timings',
     '',
     `- Send phase: ${String(Math.round(r.sent.durationMs))} ms for ${String(r.sent.requests)} requests (${String(r.sent.attempts)} attempts; ${String(r.sent.clientTimeouts)} client timeouts${failed ? `; failed attempts: ${failed}` : ''})`,
-    `- Sink caught up ${String(Math.round(r.catchUpMs))} ms after the last acknowledgement`,
+    `- Ingest: ${String(Math.round(r.sends / sendS))} events/s acknowledged over the send phase; request latency (202, client side, ${String(r.settings.batchSize)} events) p50 ${percentile(latencies, 50)} ms, p95 ${percentile(latencies, 95)} ms, p99 ${percentile(latencies, 99)} ms`,
+    `- Sink caught up ${String(Math.round(r.catchUpMs))} ms after the last acknowledgement; ${String(Math.round(r.options.uniqueEvents / (sendS + r.catchUpMs / 1000)))} unique events/s stored end to end`,
     `- Log messages read back: ${String(r.verified.logMessages)}; physical rows in ClickHouse before OPTIMIZE: ${String(r.verified.physicalBeforeOptimize)}`,
     '',
     '## Chaos log',
