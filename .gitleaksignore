@@ -1,5 +1,7 @@
 # Reviewed false positives (fingerprint = commit:file:rule:line). Anything new still fails the scan.
 # - .env.example: SESSION_SECRET is a placeholder (replace_me_...), not a secret.
 # - env.test.ts: a fake sk_live_ key that proves the Stripe test-mode guard rejects live keys.
+# - auth.test.ts: ml_ingest_9fK2abc, the LLD 3 §1 example key, checked only against in-memory fakes.
 2b8b40a7b51b0d431cea8dc4612410f626da54aa:infra/compose/.env.example:generic-api-key:29
 59d433c085e0d17be89ac1fbe2ba9f8a3a3eb3e1:packages/observability/test/env.test.ts:stripe-access-token:58
+685ad4e8cd55285c1d3890f7dbca88773dcd14a9:apps/ingest/test/auth.test.ts:generic-api-key:10
