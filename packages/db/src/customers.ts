@@ -1,0 +1,56 @@
+import type { Tx } from './tx.ts';
+
+/** What ingest needs to accept an event for a customer (LLD 3 §2.3, BR-12, BR-13). */
+export interface CustomerAcceptance {
+  customerId: string;
+  status: 'active' | 'archived';
+  /** tenants.grace_hours (BR-50). */
+  graceHours: number;
+  /** The live subscription (pending, active or terminating), if any; instants in epoch ms. */
+  subscription: { startedAt: number; anchorDay: number; currentPeriodStart: number } | null;
+}
+
+/**
+ * One round trip, inside `withTenantTx(tenantId, …)`. null when the tenant has no customer with
+ * this external id (the caller rejects the event as unknown_customer).
+ */
+export async function loadCustomerAcceptance(
+  tx: Tx,
+  tenantId: string,
+  externalId: string,
+): Promise<CustomerAcceptance | null> {
+  const { rows } = await tx.query<{
+    customer_id: string;
+    status: 'active' | 'archived';
+    grace_hours: number;
+    started_at: Date | null;
+    anchor_day: number | null;
+    current_period_start: Date | null;
+  }>(
+    `SELECT c.id AS customer_id, c.status, t.grace_hours,
+            s.started_at, s.anchor_day, s.current_period_start
+     FROM customers c
+     JOIN tenants t ON t.id = c.tenant_id
+     LEFT JOIN subscriptions s
+       ON s.tenant_id = c.tenant_id AND s.customer_id = c.id
+      AND s.status IN ('pending', 'active', 'terminating')
+     WHERE c.tenant_id = $1 AND c.external_id = $2`,
+    [tenantId, externalId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const { started_at, anchor_day, current_period_start } = row;
+  return {
+    customerId: row.customer_id,
+    status: row.status,
+    graceHours: row.grace_hours,
+    subscription:
+      started_at && anchor_day !== null && current_period_start
+        ? {
+            startedAt: started_at.getTime(),
+            anchorDay: anchor_day,
+            currentPeriodStart: current_period_start.getTime(),
+          }
+        : null,
+  };
+}

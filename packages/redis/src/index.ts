@@ -7,6 +7,8 @@ export {
   createApiKeyCache,
 } from './api-key-cache.ts';
 export type { ApiKeyCache, CachedApiKey } from './api-key-cache.ts';
+export { createCustomerCache, CUSTOMER_TTL_SECONDS, customerCacheKey } from './customer-cache.ts';
+export type { CachedCustomer, CustomerCache } from './customer-cache.ts';
 export { emissionIntervalUs, GCRA_SCRIPT, gcraStep } from './gcra.ts';
 export type { GcraStep, RateLimit, TakeResult } from './gcra.ts';
 export { createRateLimiter, rateLimitKey } from './rate-limiter.ts';

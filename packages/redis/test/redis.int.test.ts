@@ -8,7 +8,9 @@ import {
   apiKeyCacheKey,
   connectRedis,
   createApiKeyCache,
+  createCustomerCache,
   createRateLimiter,
+  customerCacheKey,
 } from '../src/index.ts';
 import type { Redis } from '../src/index.ts';
 
@@ -69,6 +71,43 @@ describe('API key cache (LLD 3 §2.1)', () => {
     } finally {
       await subscriber.close();
     }
+  });
+});
+
+describe('customer acceptance cache (LLD 3 §2.3)', () => {
+  const entry = { customerId: randomUUID(), status: 'active' as const, acceptFrom: 1796000000000 };
+
+  it('stores a hash under cu:{tenant}:{external_id} for 5 minutes', async () => {
+    const cache = createCustomerCache(redis);
+    const tenant = randomUUID();
+    expect(await cache.get(tenant, 'acme:prod')).toBeNull();
+    await cache.set(tenant, 'acme:prod', entry);
+    expect(await cache.get(tenant, 'acme:prod')).toEqual(entry);
+    expect(await redis.hGetAll(customerCacheKey(tenant, 'acme:prod'))).toEqual({
+      customerId: entry.customerId,
+      status: 'active',
+      acceptFrom: '1796000000000',
+    });
+    const ttl = await redis.ttl(customerCacheKey(tenant, 'acme:prod'));
+    expect(ttl).toBeGreaterThan(295);
+    expect(ttl).toBeLessThanOrEqual(300);
+  });
+
+  it('invalidate deletes the entry; a damaged entry reads as a miss', async () => {
+    const cache = createCustomerCache(redis);
+    const tenant = randomUUID();
+    await cache.set(tenant, 'c', entry);
+    await cache.invalidate(tenant, 'c');
+    expect(await cache.get(tenant, 'c')).toBeNull();
+    await redis.hSet(customerCacheKey(tenant, 'c'), { customerId: 'x' });
+    expect(await cache.get(tenant, 'c')).toBeNull();
+  });
+
+  it('keeps tenants apart for the same external id', async () => {
+    const cache = createCustomerCache(redis);
+    const [a, b] = [randomUUID(), randomUUID()];
+    await cache.set(a, 'shared', entry);
+    expect(await cache.get(b, 'shared')).toBeNull();
   });
 });
 
