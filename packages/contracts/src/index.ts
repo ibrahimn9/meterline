@@ -20,7 +20,7 @@ export { ingestProblem, INGEST_ERRORS } from './problem.ts';
 export type { IngestErrorCode, ProblemDetails } from './problem.ts';
 export { checkEnvelope, envelopeV1Schema, toEnvelope } from './envelope.ts';
 export type { EnvelopeV1 } from './envelope.ts';
-export { REJECTION_SAMPLE_BYTES, rejectionSample } from './rejections.ts';
+export { REJECTION_SAMPLE_BYTES, rejectionRecordV1Schema, rejectionSample } from './rejections.ts';
 export type { RejectionRecordV1, SinkRejectionReason } from './rejections.ts';
 export {
   exceedsDepth,

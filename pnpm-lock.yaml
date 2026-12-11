@@ -256,6 +256,34 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  apps/sink:
+    dependencies:
+      '@meterline/clickhouse':
+        specifier: workspace:*
+        version: link:../../packages/clickhouse
+      '@meterline/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@meterline/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@meterline/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@meterline/log':
+        specifier: workspace:*
+        version: link:../../packages/log
+      '@meterline/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+    devDependencies:
+      '@confluentinc/kafka-javascript':
+        specifier: 1.11.1
+        version: 1.11.1
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   packages/clickhouse:
     dependencies:
       '@clickhouse/client':

@@ -23,7 +23,14 @@ export async function createTopic(partitions: number): Promise<string> {
   return topic;
 }
 
-/** The group's committed offset per partition; a partition with none is absent. */
+/**
+ * The group's committed offset per partition; a partition with none is absent.
+ *
+ * Call it only once the group is settled (it has consumed what the test waits for). librdkafka's
+ * admin OffsetFetch handler answers a coordinator error (e.g. while a new group's coordinator is
+ * loading) by signalling the consumer-group handle, which an admin client does not have: the
+ * process dies with SIGSEGV in rd_kafka_cgrp_op. Production code never calls this.
+ */
 export async function committedOffsets(
   groupId: string,
   topic: string,

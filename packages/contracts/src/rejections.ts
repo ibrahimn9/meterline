@@ -2,7 +2,10 @@
  * Rejection records: ingest produces them to ingest.rejections.v1 and the sink writes them, with
  * its own, to ClickHouse ingest_rejections (LLD 2 §2, FR-UI-06).
  */
+import { z } from 'zod';
+
 import type { RejectionReason } from './events.ts';
+import { REJECTION_REASONS } from './events.ts';
 import { truncateUtf8 } from './json.ts';
 
 /** A sink-stage rejection: the message value was not a valid envelope (LLD 3 §3.3). */
@@ -22,6 +25,17 @@ export interface RejectionRecordV1 {
 }
 
 export const REJECTION_SAMPLE_BYTES = 512;
+
+/** What the sink accepts from ingest.rejections.v1. */
+export const rejectionRecordV1Schema = z.strictObject({
+  v: z.literal(1),
+  tenant_id: z.uuid(),
+  rejected_at: z.int(),
+  stage: z.enum(['ingest', 'sink']),
+  reason: z.enum([...REJECTION_REASONS, 'invalid_envelope']),
+  transaction_id: z.string(),
+  sample: z.string(),
+}) satisfies z.ZodType<RejectionRecordV1>;
 
 /** The `sample` column: the start of the event's JSON text, cut on a character boundary. */
 export function rejectionSample(rawEvent: unknown): string {

@@ -16,11 +16,25 @@ export interface Db {
   /** Runs `work` as meterline_system, with no tenant set (cross-tenant schedulers). */
   withSystemTx<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
   /**
+   * The sink's batch transaction (LLD 3 §3.1): one meterline_app transaction that starts with no
+   * tenant set and switches tenant per group with {@link SinkTx.asTenant}, so a batch spanning
+   * many tenants commits its registry rows and its watermark atomically.
+   */
+  withSinkTx<T>(work: (tx: SinkTx) => Promise<T>): Promise<T>;
+  /**
    * Finds an API key by the SHA-256 of the full key, before any tenant is known (ADR-015).
    * Returns revoked and expired keys too: the caller decides, and can cache the answer.
    */
   resolveApiKey(keyHash: Uint8Array): Promise<ApiKeyRecord | null>;
   end(): Promise<void>;
+}
+
+export interface SinkTx extends Tx {
+  /**
+   * Runs `work` with app.tenant_id = `tenantId` (RLS, ADR-009), then clears it again. Calls must not
+   * overlap: the setting belongs to the whole transaction.
+   */
+  asTenant<T>(tenantId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
 }
 
 export interface ApiKeyRecord {
@@ -113,6 +127,34 @@ export function createDb({
         appPool,
         (client) => client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]),
         work,
+      );
+    },
+    withSinkTx(work) {
+      return inTransaction(
+        appPool,
+        () => Promise.resolve(),
+        (tx) => {
+          let active = false;
+          const setTenant = (value: string) =>
+            tx.query("SELECT set_config('app.tenant_id', $1, true)", [value]);
+          return work({
+            query: (text, values) => tx.query(text, values),
+            async asTenant(tenantId, tenantWork) {
+              if (!UUID.test(tenantId)) throw new TypeError('asTenant needs a tenant id (uuid)');
+              if (active) throw new Error('asTenant calls must not overlap');
+              active = true;
+              try {
+                await setTenant(tenantId);
+                const result = await tenantWork(tx);
+                // '' reads as no tenant (NULLIF in the policies, ADR-012).
+                await setTenant('');
+                return result;
+              } finally {
+                active = false;
+              }
+            },
+          });
+        },
       );
     },
     withSystemTx(work) {

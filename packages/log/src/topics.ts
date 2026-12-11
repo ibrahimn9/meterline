@@ -6,6 +6,8 @@ export const TOPICS = {
 } as const;
 
 export const SINK_GROUP = 'meterline-sink';
+/** The sink's second consumer: ingest.rejections.v1 → ClickHouse ingest_rejections (LLD 2 §2). */
+export const SINK_REJECTIONS_GROUP = 'meterline-sink-rejections';
 
 /**
  * Message key of an event (ADR-003 layer 1): every copy of one tenant's transaction_id lands on

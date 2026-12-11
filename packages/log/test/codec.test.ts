@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeEnvelope, encodeEnvelope, messageKey } from '../src/index.ts';
+import {
+  decodeEnvelope,
+  decodeRejection,
+  encodeEnvelope,
+  encodeRejection,
+  messageKey,
+} from '../src/index.ts';
 import { murmur2 } from './murmur2.ts';
 
 const envelope = {
@@ -29,6 +35,36 @@ describe('envelope codec', () => {
   it('refuses JSON that is not a v1 envelope', () => {
     const result = decodeEnvelope(Buffer.from(JSON.stringify({ ...envelope, v: 2 })));
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('rejection codec', () => {
+  const record = {
+    v: 1 as const,
+    tenant_id: '0193b2a0-0000-7000-8000-000000000001',
+    rejected_at: 1765461802431,
+    stage: 'ingest' as const,
+    reason: 'unknown_customer' as const,
+    transaction_id: 'req_1',
+    sample: '{"customer_id":"nope"}',
+  };
+
+  it('round-trips a record', () => {
+    expect(decodeRejection(encodeRejection(record))).toEqual({ ok: true, record });
+  });
+
+  it.each([
+    [null, 'message has no value'],
+    [Buffer.from('nope'), 'value is not JSON'],
+  ])('refuses %j', (value, error) => {
+    expect(decodeRejection(value)).toEqual({ ok: false, error });
+  });
+
+  it('refuses an unknown reason or a missing tenant', () => {
+    const bad = (patch: object) =>
+      decodeRejection(Buffer.from(JSON.stringify({ ...record, ...patch }))).ok;
+    expect(bad({ reason: 'other' })).toBe(false);
+    expect(bad({ tenant_id: 'acme' })).toBe(false);
   });
 });
 

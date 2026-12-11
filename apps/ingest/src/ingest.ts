@@ -18,7 +18,7 @@ import type {
   IngestResponse,
   RejectionRecordV1,
 } from '@meterline/contracts';
-import { encodeEnvelope, messageKey, TOPICS } from '@meterline/log';
+import { encodeEnvelope, encodeRejection, messageKey, TOPICS } from '@meterline/log';
 import type { LogProducer } from '@meterline/log';
 import type { RateLimiter } from '@meterline/redis';
 
@@ -160,7 +160,7 @@ export function createIngest(deps: IngestDeps) {
           : deps.producer
               .send(
                 TOPICS.ingestRejections,
-                records.map((r) => ({ key: r.tenant_id, value: Buffer.from(JSON.stringify(r)) })),
+                records.map((r) => ({ key: r.tenant_id, value: encodeRejection(r) })),
               )
               .catch(deps.onRejectionsLost);
       const [eventsSent] = await Promise.allSettled([sendEvents, sendRejections]);

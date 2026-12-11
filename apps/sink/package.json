@@ -1,0 +1,24 @@
+{
+  "name": "@meterline/sink",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Redpanda consumer: events.raw.v1 → PostgreSQL event_registry + ClickHouse events, exactly once per transaction_id (LLD 3 §3, ADR-003).",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@meterline/clickhouse": "workspace:*",
+    "@meterline/contracts": "workspace:*",
+    "@meterline/db": "workspace:*",
+    "@meterline/domain": "workspace:*",
+    "@meterline/log": "workspace:*",
+    "@meterline/observability": "workspace:*"
+  },
+  "devDependencies": {
+    "@confluentinc/kafka-javascript": "1.11.1",
+    "@meterline/testing": "workspace:*"
+  }
+}

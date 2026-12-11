@@ -15,6 +15,11 @@ export const envFields = {
   CLICKHOUSE_URL: httpUrl,
   CLICKHOUSE_USER: z.string().min(1),
   CLICKHOUSE_PASSWORD: z.string(),
+  // Not in tech spec §4: the database the compose stack creates (infra/compose, CLICKHOUSE_DB).
+  CLICKHOUSE_DB: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    .default('meterline'),
   REDPANDA_BROKERS: z
     .string()
     .min(1)

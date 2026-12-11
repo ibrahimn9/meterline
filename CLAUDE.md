@@ -113,6 +113,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Typecheck (root + every package) | `pnpm typecheck` |
 | Build the apps (tsc emit to `apps/*/dist`, needed for Nest decorators) | `pnpm build` |
 | Run ingest against the dev stack (after `pnpm build`) | `node --env-file=infra/compose/.env apps/ingest/dist/main.js` |
+| Run the sink against the dev stack (after `pnpm build`; its own port for health) | `PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
 | Secrets scan of the git history (gitleaks in Docker) | `pnpm secrets:scan` |
