@@ -20,6 +20,7 @@ import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from
 import {
   apiKeyListResponse,
   apiKeyResponse,
+  auditLogListResponse,
   createdApiKeyResponse,
   createdWebhookEndpointResponse,
   creditNoteResponse,
@@ -1965,6 +1966,57 @@ export const OPERATIONS: readonly Operation[] = [
     ],
   },
   {
+    method: 'get',
+    path: '/v1/audit-log',
+    operationId: 'listAuditLog',
+    summary: 'The append-only audit log of the tenant, newest first',
+    tag: 'Audit',
+    scope: 'admin',
+    requirements: ['FR-AUD-01', 'FR-AUD-02'],
+    service: 'api',
+    parameters: [
+      {
+        name: 'target_type',
+        in: 'query',
+        description: 'Only entries about this kind of object, e.g. `invoice`.',
+        required: false,
+        schema: z.string().min(1).max(64),
+        example: 'invoice',
+      },
+      {
+        name: 'target_id',
+        in: 'query',
+        description: 'Only entries about this object id; usually with `target_type`.',
+        required: false,
+        schema: z.string().min(1).max(255),
+      },
+      ...PAGE_PARAMS,
+    ],
+    responses: {
+      200: {
+        description: 'Who changed what, with the before and after views.',
+        schema: auditLogListResponse,
+        example: {
+          data: [
+            {
+              id: '4182',
+              object: 'audit_entry',
+              actor: { type: 'user', id: '0193b2c4-0000-7000-8000-0000000000c1' },
+              action: 'invoice.voided',
+              target: { type: 'invoice', id: '0193b2c4-0000-7000-8000-0000000000d1' },
+              before: { status: 'open' },
+              after: { status: 'void', reason: 'Duplicate of INV-0041' },
+              request_id: 'req_01JF0Q7K2M',
+              created_at: T,
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
     method: 'post',
     path: '/v1/auth/signup',
     operationId: 'signup',
@@ -2304,6 +2356,7 @@ export function buildOpenApi(): JsonSchema {
       { name: 'Webhooks' },
       { name: 'Dashboard' },
       { name: 'API keys' },
+      { name: 'Audit' },
       { name: 'Health' },
     ],
     paths,

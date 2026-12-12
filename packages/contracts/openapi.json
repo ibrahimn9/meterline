@@ -30,6 +30,9 @@
       "name": "API keys"
     },
     {
+      "name": "Audit"
+    },
+    {
       "name": "Health"
     }
   ],
@@ -16087,6 +16090,302 @@
                       "title": "Idempotency-Key was already used for a different request",
                       "status": 422,
                       "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit-log": {
+      "get": {
+        "operationId": "listAuditLog",
+        "summary": "The append-only audit log of the tenant, newest first",
+        "tags": ["Audit"],
+        "description": "Requirements: FR-AUD-01, FR-AUD-02.",
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "query",
+            "description": "Only entries about this kind of object, e.g. `invoice`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "example": "invoice"
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "description": "Only entries about this object id; usually with `target_type`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page, 1 to 200 (default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who changed what, with the before and after views.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9]+$"
+                          },
+                          "object": {
+                            "type": "string",
+                            "const": "audit_entry"
+                          },
+                          "actor": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["user", "api_key", "system"]
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          },
+                          "before": {},
+                          "after": {},
+                          "request_id": {
+                            "type": ["string", "null"]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "object",
+                          "actor",
+                          "action",
+                          "target",
+                          "before",
+                          "after",
+                          "request_id",
+                          "created_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["data", "next_cursor"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "4182",
+                      "object": "audit_entry",
+                      "actor": {
+                        "type": "user",
+                        "id": "0193b2c4-0000-7000-8000-0000000000c1"
+                      },
+                      "action": "invoice.voided",
+                      "target": {
+                        "type": "invoice",
+                        "id": "0193b2c4-0000-7000-8000-0000000000d1"
+                      },
+                      "before": {
+                        "status": "open"
+                      },
+                      "after": {
+                        "status": "void",
+                        "reason": "Duplicate of INV-0041"
+                      },
+                      "request_id": "req_01JF0Q7K2M",
+                      "created_at": "2026-12-12T14:03:00.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }

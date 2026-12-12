@@ -60,6 +60,8 @@ export type {
 export { buildOpenApi, OPERATIONS } from './openapi.ts';
 export type { Operation } from './openapi.ts';
 export {
+  auditEntryResponse,
+  auditLogListResponse,
   customerListResponse,
   customerResponse,
   eventLookupResponse,

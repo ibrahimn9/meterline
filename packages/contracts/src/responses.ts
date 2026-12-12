@@ -467,6 +467,25 @@ export const rotatedApiKeyResponse = z.object({
   previous: apiKeyResponse,
 });
 
+/** FR-AUD-01/02: one append-only entry; `before`/`after` are the changed object's views. */
+export const auditEntryResponse = z.object({
+  /** The log's sequence number, as a string: it is a 64-bit integer. */
+  id: z.string().regex(/^[0-9]+$/),
+  object: z.literal('audit_entry'),
+  actor: z.object({ type: z.enum(['user', 'api_key', 'system']), id: z.string() }),
+  action: z.string(),
+  target: z.object({ type: z.string(), id: z.string() }),
+  before: z.unknown(),
+  after: z.unknown(),
+  request_id: z.string().nullable(),
+  created_at: iso,
+});
+
+export const auditLogListResponse = z.object({
+  data: z.array(auditEntryResponse),
+  next_cursor: z.string().nullable(),
+});
+
 /** ADR-024: who is signed in, for the dashboard; the CSRF token goes with every write. */
 export const sessionResponse = z.object({
   user: z.object({ id: uuid, email: z.string() }),
