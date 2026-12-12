@@ -277,3 +277,20 @@ export async function listPlans(
   const hasMore = rows.length > page.limit;
   return { plans: await withVersions(tx, tenantId, rows.slice(0, page.limit)), hasMore };
 }
+
+/** A plan version by plan code and number; null version means the plan's current one. */
+export async function findPlanVersion(
+  tx: Tx,
+  tenantId: string,
+  code: string,
+  version: number | null,
+): Promise<{ id: string; code: string; version: number } | null> {
+  const { rows } = await tx.query<{ id: string; code: string; version: number }>(
+    `SELECT pv.id, p.code, pv.version
+     FROM plans p JOIN plan_versions pv ON pv.tenant_id = p.tenant_id AND pv.plan_id = p.id
+     WHERE p.tenant_id = $1 AND p.code = $2 AND ($3::int IS NULL OR pv.version = $3)
+     ORDER BY pv.version DESC LIMIT 1`,
+    [tenantId, code, version],
+  );
+  return rows[0] ?? null;
+}

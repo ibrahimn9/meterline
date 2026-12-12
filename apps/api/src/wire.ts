@@ -47,6 +47,11 @@ export interface WiredApi {
   events: EventLookup;
   /** Ingest's acceptance cache (LLD 3 §2.3): dropped when a customer's answer changes. */
   customerCache: CustomerCache;
+  /**
+   * Stripe live mode. Always false in v1: the startup guard refuses any key but sk_test_ (M5),
+   * so test-only endpoints such as close-period-now (FR-SUB-07) are always available.
+   */
+  liveMode: boolean;
   logger: Logger;
   /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
   ready: () => Promise<void>;
@@ -90,6 +95,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     clock,
     events,
     customerCache: createCustomerCache(redis),
+    liveMode: false,
     logger,
     ready: async () => {
       await Promise.all([

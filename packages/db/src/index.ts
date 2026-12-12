@@ -56,3 +56,17 @@ export type {
 } from './plans.ts';
 export { billingQueue, enqueueJob } from './jobs.ts';
 export type { JobRequest, TenantJobTask } from './jobs.ts';
+export { findPlanVersion } from './plans.ts';
+export {
+  createSubscription,
+  getSubscription,
+  liveSubscriptionOf,
+  tenantGraceHours,
+  updateSubscription,
+} from './subscriptions.ts';
+export type {
+  NewSubscription,
+  SubscriptionChange,
+  SubscriptionRecord,
+  SubscriptionStatus,
+} from './subscriptions.ts';

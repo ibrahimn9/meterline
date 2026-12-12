@@ -1,7 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { acceptFrom, nextAnchor, periodContaining, previousPeriod } from '../../src/index.ts';
+import {
+  acceptFrom,
+  firstPeriod,
+  nextAnchor,
+  periodAfter,
+  periodContaining,
+  previousPeriod,
+} from '../../src/index.ts';
 
 const at = (iso: string): number => Date.parse(iso);
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -141,5 +148,53 @@ describe('acceptFrom (LLD 3 §2.3, BR-12, BR-50)', () => {
     const first = { ...subscription, currentPeriodStart: subscription.startedAt };
     const now = at('2027-01-20T00:00:00Z');
     expect(acceptFrom({ now, subscription: first, graceHours: 24 })).toBe(subscription.startedAt);
+  });
+});
+
+describe('firstPeriod and periodAfter (LLD 4 §3.1, FR-SUB-07)', () => {
+  it('anchors on the start day and runs from the exact start to the next anchor', () => {
+    const { anchorDay, period } = firstPeriod(at('2027-01-31T15:20:00.123Z'));
+    expect(anchorDay).toBe(31);
+    expect(span(period)).toEqual(['2027-01-31T15:20:00.123Z', '2027-02-28T00:00:00.000Z']);
+  });
+
+  it('starts at the last instant of a day', () => {
+    const { anchorDay, period } = firstPeriod(at('2028-02-29T23:59:59.999Z'));
+    expect(anchorDay).toBe(29);
+    expect(span(period)).toEqual(['2028-02-29T23:59:59.999Z', '2028-03-29T00:00:00.000Z']);
+  });
+
+  it('follows a full period with the next full one', () => {
+    expect(span(periodAfter(at('2027-02-28T00:00:00Z'), 31))).toEqual([
+      '2027-02-28T00:00:00.000Z',
+      '2027-03-31T00:00:00.000Z',
+    ]);
+  });
+
+  it('follows a period cut short with the rest of its anchor period', () => {
+    expect(span(periodAfter(at('2027-03-10T12:00:00Z'), 31))).toEqual([
+      '2027-03-10T12:00:00.000Z',
+      '2027-03-31T00:00:00.000Z',
+    ]);
+  });
+
+  it('chains periods without gaps or overlaps (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: Date.UTC(2020, 0, 1), max: Date.UTC(2035, 0, 1) }),
+        fc.integer({ min: 1, max: 40 }),
+        (start, count) => {
+          const { anchorDay, period } = firstPeriod(start);
+          let current = period;
+          for (let i = 0; i < count; i += 1) {
+            const next = periodAfter(current.end, anchorDay);
+            if (next.start !== current.end || next.end <= next.start) return false;
+            if (next.end - next.start > 31 * DAY) return false;
+            current = next;
+          }
+          return true;
+        },
+      ),
+    );
   });
 });

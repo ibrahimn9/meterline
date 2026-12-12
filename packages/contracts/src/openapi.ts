@@ -12,6 +12,7 @@ import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from '
 import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
+import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 import {
   customerListResponse,
   customerResponse,
@@ -25,6 +26,7 @@ import {
   planResponse,
   pricingPreviewResponse,
   problemResponse,
+  subscriptionResponse,
   usageBreakdownResponse,
   usageDailyResponse,
 } from './responses.ts';
@@ -247,6 +249,29 @@ const acmeCustomer = {
   pii_erased_at: null,
   created_at: T,
   updated_at: T,
+};
+
+const proSubscription = {
+  id: ID,
+  customer: { id: ID, external_id: 'acme-prod' },
+  plan: { code: 'pro', name: 'Pro', version: 1 },
+  status: 'active',
+  started_at: '2026-11-12T09:30:00.000Z',
+  anchor_day: 12,
+  current_period_start: '2026-11-12T09:30:00.000Z',
+  current_period_end: '2026-12-12T00:00:00.000Z',
+  terminate_at: null,
+  terminated_at: null,
+  created_at: '2026-11-12T09:30:00.000Z',
+};
+
+const SUBSCRIPTION_PARAM: Parameter = {
+  name: 'id',
+  in: 'path',
+  description: 'The subscription id.',
+  required: true,
+  schema: z.uuid(),
+  example: ID,
 };
 
 const ingestEventDoc = z.strictObject({
@@ -837,6 +862,116 @@ export const OPERATIONS: readonly Operation[] = [
     problems: ['invalid_request', 'not_found', 'idempotency_key_reused'],
   },
   {
+    method: 'post',
+    path: '/v1/subscriptions',
+    operationId: 'createSubscription',
+    summary: 'Subscribe a customer to a plan, now or from a future start',
+    tag: 'Subscriptions',
+    scope: 'admin',
+    requirements: ['FR-SUB-01', 'FR-SUB-02', 'FR-SUB-03'],
+    service: 'api',
+    idempotent: true,
+    body: {
+      schema: createSubscriptionSchema,
+      example: { customer: 'ext:acme-prod', plan_code: 'pro' },
+    },
+    responses: {
+      201: {
+        description:
+          'The subscription: active if it starts now, pending if later. Periods are anchored on the start day (UTC).',
+        schema: subscriptionResponse,
+        example: proSubscription,
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'customer_archived',
+      'subscription_exists',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'get',
+    path: '/v1/subscriptions/{id}',
+    operationId: 'getSubscription',
+    summary: 'Read a subscription',
+    tag: 'Subscriptions',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: [SUBSCRIPTION_PARAM],
+    responses: {
+      200: {
+        description: 'The subscription.',
+        schema: subscriptionResponse,
+        example: proSubscription,
+      },
+    },
+    problems: ['not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/subscriptions/{id}/terminate',
+    operationId: 'terminateSubscription',
+    summary: 'Terminate now (final invoice after the grace window) or at period end',
+    tag: 'Subscriptions',
+    scope: 'admin',
+    requirements: ['FR-SUB-04', 'BR-43'],
+    service: 'api',
+    idempotent: true,
+    parameters: [SUBSCRIPTION_PARAM],
+    body: { schema: terminateSubscriptionSchema, example: { when: 'now' } },
+    responses: {
+      200: {
+        description: 'The terminated (or terminating) subscription.',
+        schema: subscriptionResponse,
+        example: {
+          ...proSubscription,
+          status: 'terminated',
+          current_period_end: T,
+          terminate_at: T,
+          terminated_at: T,
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'subscription_terminated',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/subscriptions/{id}/close-period-now',
+    operationId: 'closePeriodNow',
+    summary: 'Test mode: end the current period now and invoice it with grace 0',
+    tag: 'Subscriptions',
+    scope: 'admin',
+    requirements: ['FR-SUB-07'],
+    service: 'api',
+    idempotent: true,
+    parameters: [SUBSCRIPTION_PARAM],
+    responses: {
+      202: {
+        description: 'The period is cut at now; its invoice is computed by the worker shortly.',
+        schema: subscriptionResponse,
+        example: { ...proSubscription, current_period_end: T },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'subscription_terminated',
+      'subscription_not_active',
+      'live_mode',
+      'idempotency_key_reused',
+    ],
+  },
+  {
     method: 'get',
     path: '/health/live',
     operationId: 'live',
@@ -887,6 +1022,7 @@ const COMPONENTS = new Map<z.ZodType, string>([
   [usageDailyResponse, 'UsageDaily'],
   [usageBreakdownResponse, 'UsageBreakdown'],
   [customerResponse, 'Customer'],
+  [subscriptionResponse, 'Subscription'],
   [customerListResponse, 'CustomerList'],
   [healthResponse, 'Health'],
 ]);

@@ -48,3 +48,24 @@ export function previousPeriod(sub: SubscriptionPeriods): Period | null {
   const p = periodContaining(sub.anchorDay, sub.currentPeriodStart - 1);
   return { start: Math.max(p.start, sub.startedAt), end: sub.currentPeriodStart };
 }
+
+/**
+ * A subscription's first period (LLD 4 §3.1, BR-41): from the exact start instant to the next
+ * anchor, where the anchor day is the start's UTC day of the month.
+ */
+export function firstPeriod(startedAt: number): { anchorDay: number; period: Period } {
+  const anchorDay = new Date(startedAt).getUTCDate();
+  return {
+    anchorDay,
+    period: { start: startedAt, end: periodContaining(anchorDay, startedAt).end },
+  };
+}
+
+/**
+ * The period after one that ended at `end`: up to the next anchor. When `end` is an anchor this
+ * is a full period; after a period cut short (close-period-now, FR-SUB-07) it is the rest of
+ * the anchor period, prorated like a first period.
+ */
+export function periodAfter(end: number, anchorDay: number): Period {
+  return { start: end, end: periodContaining(anchorDay, end).end };
+}

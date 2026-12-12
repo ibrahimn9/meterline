@@ -72,8 +72,11 @@ export {
   planResponse,
   pricingPreviewResponse,
   problemResponse,
+  subscriptionResponse,
   usageBreakdownResponse,
   usageDailyResponse,
 } from './responses.ts';
 export { billingAddressSchema, createCustomerSchema, updateCustomerSchema } from './customers.ts';
 export type { CreateCustomerRequest, UpdateCustomerRequest } from './customers.ts';
+export { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
+export type { CreateSubscriptionRequest } from './subscriptions.ts';

@@ -242,4 +242,18 @@ export const customerResponse = z.object({
 
 export const customerListResponse = page(customerResponse);
 
+export const subscriptionResponse = z.object({
+  id: uuid,
+  customer: customerRef,
+  plan: z.object({ code: z.string(), name: z.string(), version: z.int() }),
+  status: z.enum(['pending', 'active', 'terminating', 'terminated']),
+  started_at: iso,
+  anchor_day: z.int().min(1).max(31),
+  current_period_start: iso,
+  current_period_end: iso,
+  terminate_at: iso.nullable(),
+  terminated_at: iso.nullable(),
+  created_at: iso,
+});
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

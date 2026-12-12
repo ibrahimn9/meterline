@@ -60,6 +60,11 @@ export const API_ERRORS = {
     title: 'Customer has a live subscription or an unpaid invoice',
   },
   customer_erased: { status: 409, title: 'Customer personal data was erased' },
+  customer_archived: { status: 409, title: 'Customer is archived' },
+  subscription_exists: { status: 409, title: 'Customer already has a live subscription' },
+  subscription_not_active: { status: 409, title: 'Subscription has no running period' },
+  subscription_terminated: { status: 409, title: 'Subscription is terminated' },
+  live_mode: { status: 409, title: 'Only available with Stripe test keys' },
   payload_too_large: { status: 413, title: 'Request body is too large' },
   idempotency_key_reused: {
     status: 422,
