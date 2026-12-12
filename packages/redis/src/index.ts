@@ -6,7 +6,15 @@ export {
   apiKeyCacheKey,
   createApiKeyCache,
 } from './api-key-cache.ts';
-export type { ApiKeyCache, CachedApiKey } from './api-key-cache.ts';
+export type { ApiKeyCache, ApiKeyScope, CachedApiKey } from './api-key-cache.ts';
+export { createKeyAuthenticator } from './key-auth.ts';
+export type {
+  AuthenticatedKey,
+  AuthOutcome,
+  KeyAuthenticator,
+  KeyAuthenticatorDeps,
+  ResolvedApiKey,
+} from './key-auth.ts';
 export { createCustomerCache, CUSTOMER_TTL_SECONDS, customerCacheKey } from './customer-cache.ts';
 export type { CachedCustomer, CustomerCache } from './customer-cache.ts';
 export { emissionIntervalUs, GCRA_SCRIPT, gcraStep } from './gcra.ts';

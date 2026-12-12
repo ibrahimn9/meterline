@@ -16,6 +16,7 @@ const cachedApiKeySchema = z.strictObject({
 });
 
 export type CachedApiKey = z.infer<typeof cachedApiKeySchema>;
+export type ApiKeyScope = CachedApiKey['scope'];
 
 export function apiKeyCacheKey(keyHashHex: string): string {
   return `ak:${keyHashHex}`;

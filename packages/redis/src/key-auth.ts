@@ -1,13 +1,21 @@
 /**
- * Bearer-key authentication for the ingest endpoints (LLD 3 §2 steps 1–2, §2.1; FR-TEN-03/04).
- * Redis caches usable keys for 60 s; on a miss, or when Redis fails, PostgreSQL answers through
- * resolve_api_key (ADR-015). Only the SHA-256 of a key is ever stored or looked up (NFR-SEC-02).
+ * Bearer-key authentication for ingest and the management API (LLD 3 §2.1, LLD 6 §1;
+ * FR-TEN-03/04). Redis caches usable keys for 60 s; on a miss, or when Redis fails, PostgreSQL
+ * answers through resolve_api_key (ADR-015). Only the SHA-256 of a key is ever stored or looked up
+ * (NFR-SEC-02).
  */
 import { createHash } from 'node:crypto';
 
-import type { ApiKeyRecord } from '@meterline/db';
-import type { Clock } from '@meterline/domain';
-import type { ApiKeyCache, CachedApiKey } from '@meterline/redis';
+import type { ApiKeyCache, ApiKeyScope, CachedApiKey } from './api-key-cache.ts';
+
+/** What resolve_api_key returns for a key hash (packages/db's ApiKeyRecord has this shape). */
+export interface ResolvedApiKey {
+  tenantId: string;
+  keyId: string;
+  scope: ApiKeyScope;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+}
 
 export interface AuthenticatedKey {
   tenantId: string;
@@ -17,10 +25,12 @@ export interface AuthenticatedKey {
 export type AuthOutcome =
   { ok: true; key: AuthenticatedKey } | { ok: false; code: 'unauthorized' | 'insufficient_scope' };
 
-export interface AuthenticatorDeps {
+export interface KeyAuthenticatorDeps {
+  /** The only scope this authenticator lets through; any other valid key gets insufficient_scope. */
+  scope: ApiKeyScope;
   cache: ApiKeyCache;
-  resolve: (keyHash: Uint8Array) => Promise<ApiKeyRecord | null>;
-  clock: Clock;
+  resolve: (keyHash: Uint8Array) => Promise<ResolvedApiKey | null>;
+  clock: { nowMs(): number };
   /** Redis errors are not fatal: PostgreSQL still answers. */
   onCacheError: (error: unknown) => void;
 }
@@ -28,7 +38,7 @@ export interface AuthenticatorDeps {
 /** Longer than any key we issue (`ml_ingest_` + 43 base62 characters); refuse before hashing. */
 const MAX_TOKEN_LENGTH = 256;
 
-export function createAuthenticator(deps: AuthenticatorDeps) {
+export function createKeyAuthenticator(deps: KeyAuthenticatorDeps) {
   async function cached(hashHex: string): Promise<CachedApiKey | null> {
     try {
       return await deps.cache.get(hashHex);
@@ -70,11 +80,11 @@ export function createAuthenticator(deps: AuthenticatorDeps) {
       if (!key || (key.expiresAt !== null && key.expiresAt <= deps.clock.nowMs())) {
         return { ok: false, code: 'unauthorized' };
       }
-      // LLD 3 §2: "reject if revoked/expired/scope≠ingest".
-      if (key.scope !== 'ingest') return { ok: false, code: 'insufficient_scope' };
+      // LLD 3 §2 ("scope≠ingest") and LLD 6 §1 (ingest keys call only POST /v1/events*).
+      if (key.scope !== deps.scope) return { ok: false, code: 'insufficient_scope' };
       return { ok: true, key: { tenantId: key.tenantId, keyId: key.keyId } };
     },
   };
 }
 
-export type Authenticator = ReturnType<typeof createAuthenticator>;
+export type KeyAuthenticator = ReturnType<typeof createKeyAuthenticator>;

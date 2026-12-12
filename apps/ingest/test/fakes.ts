@@ -1,8 +1,6 @@
-import type { ApiKeyRecord, CustomerAcceptance } from '@meterline/db';
+import type { CustomerAcceptance } from '@meterline/db';
 import type { LogMessage, LogProducer } from '@meterline/log';
 import type {
-  ApiKeyCache,
-  CachedApiKey,
   CachedCustomer,
   CustomerCache,
   RateLimit,
@@ -21,30 +19,6 @@ export function clockAt(ms: number) {
     nowMs() {
       return this.now;
     },
-  };
-}
-
-export function fakeApiKeyCache(
-  failing = false,
-): ApiKeyCache & { entries: Map<string, CachedApiKey> } {
-  const entries = new Map<string, CachedApiKey>();
-  const guard = () => (failing ? Promise.reject(new Error('redis down')) : Promise.resolve());
-  return {
-    entries,
-    get: async (hash) => (await guard(), entries.get(hash) ?? null),
-    set: async (hash, entry) => (await guard(), void entries.set(hash, entry)),
-    revoke: async (hash) => (await guard(), void entries.delete(hash)),
-  };
-}
-
-export function apiKeyRecord(overrides: Partial<ApiKeyRecord> = {}): ApiKeyRecord {
-  return {
-    keyId: KEY_ID,
-    tenantId: TENANT,
-    scope: 'ingest',
-    expiresAt: null,
-    revokedAt: null,
-    ...overrides,
   };
 }
 

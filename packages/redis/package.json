@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Redis client, API key cache and GCRA rate limiter for ingest (LLD 3 \u00a72.1\u20132.2).",
+  "description": "Redis client, API key cache and authenticator, GCRA rate limiter (LLD 3 \u00a72.1\u20132.2).",
   "exports": {
     ".": "./src/index.ts"
   },

@@ -20,9 +20,8 @@ import type {
 } from '@meterline/contracts';
 import { encodeEnvelope, encodeRejection, messageKey, TOPICS } from '@meterline/log';
 import type { LogProducer } from '@meterline/log';
-import type { RateLimiter } from '@meterline/redis';
+import type { AuthenticatedKey, RateLimiter } from '@meterline/redis';
 
-import type { AuthenticatedKey } from './auth.ts';
 import type { CustomerResolver } from './customers.ts';
 import type { TenantLimits } from './tenant-limits.ts';
 

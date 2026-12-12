@@ -10,12 +10,12 @@ import { ingestProblem } from '@meterline/contracts';
 import type { IngestErrorCode } from '@meterline/contracts';
 import type { Clock } from '@meterline/domain';
 import type { Logger } from '@meterline/observability';
+import type { KeyAuthenticator } from '@meterline/redis';
 
-import type { Authenticator } from './auth.ts';
 import type { Ingest } from './ingest.ts';
 
 export interface IngestHttpDeps {
-  authenticator: Authenticator;
+  authenticator: KeyAuthenticator;
   ingest: Ingest;
   clock: Clock;
   maxBodyBytes: number;

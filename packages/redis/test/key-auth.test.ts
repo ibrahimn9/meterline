@@ -2,27 +2,55 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { createAuthenticator } from '../src/auth.ts';
-import { apiKeyRecord, clockAt, fakeApiKeyCache, KEY_ID, TENANT } from './fakes.ts';
-import type { ApiKeyRecord } from '@meterline/db';
+import { createKeyAuthenticator } from '../src/index.ts';
+import type { ApiKeyCache, ApiKeyScope, CachedApiKey, ResolvedApiKey } from '../src/index.ts';
 
+const TENANT = '0193b2a0-0000-7000-8000-000000000001';
+const KEY_ID = '0193b2a0-0000-7000-8000-000000000003';
 const NOW = Date.parse('2026-12-11T12:00:00Z');
-const TOKEN = 'ml_ingest_9fK2abc';
+const TOKEN = 'ml_ingest_example';
 const HASH = createHash('sha256').update(TOKEN).digest('hex');
 
-function setup(record: ApiKeyRecord | null, cache = fakeApiKeyCache()) {
+function fakeApiKeyCache(failing = false): ApiKeyCache & { entries: Map<string, CachedApiKey> } {
+  const entries = new Map<string, CachedApiKey>();
+  const guard = () => (failing ? Promise.reject(new Error('redis down')) : Promise.resolve());
+  return {
+    entries,
+    get: async (hash) => (await guard(), entries.get(hash) ?? null),
+    set: async (hash, entry) => (await guard(), void entries.set(hash, entry)),
+    revoke: async (hash) => (await guard(), void entries.delete(hash)),
+  };
+}
+
+function apiKeyRecord(overrides: Partial<ResolvedApiKey> = {}): ResolvedApiKey {
+  return {
+    keyId: KEY_ID,
+    tenantId: TENANT,
+    scope: 'ingest',
+    expiresAt: null,
+    revokedAt: null,
+    ...overrides,
+  };
+}
+
+function setup(
+  record: ResolvedApiKey | null,
+  cache = fakeApiKeyCache(),
+  scope: ApiKeyScope = 'ingest',
+) {
   const lookups: string[] = [];
   const cacheErrors: unknown[] = [];
-  const auth = createAuthenticator({
+  const auth = createKeyAuthenticator({
+    scope,
     cache,
     resolve: (hash) => (lookups.push(Buffer.from(hash).toString('hex')), Promise.resolve(record)),
-    clock: clockAt(NOW),
+    clock: { nowMs: () => NOW },
     onCacheError: (e) => cacheErrors.push(e),
   });
   return { auth, cache, lookups, cacheErrors };
 }
 
-describe('createAuthenticator (LLD 3 §2.1)', () => {
+describe('createKeyAuthenticator (LLD 3 §2.1, LLD 6 §1)', () => {
   it('accepts an ingest key, looks it up by SHA-256 and caches it', async () => {
     const { auth, cache, lookups } = setup(apiKeyRecord());
     expect(await auth.authenticate(`Bearer ${TOKEN}`)).toEqual({
@@ -83,6 +111,16 @@ describe('createAuthenticator (LLD 3 §2.1)', () => {
   it('refuses an admin key with 403 (LLD 3 §2: scope must be ingest)', async () => {
     const { auth } = setup(apiKeyRecord({ scope: 'admin' }));
     expect(await auth.authenticate(`Bearer ${TOKEN}`)).toEqual({
+      ok: false,
+      code: 'insufficient_scope',
+    });
+  });
+
+  it('lets only its own scope through: the API takes admin keys and refuses ingest keys', async () => {
+    const admin = setup(apiKeyRecord({ scope: 'admin' }), fakeApiKeyCache(), 'admin');
+    expect((await admin.auth.authenticate(`Bearer ${TOKEN}`)).ok).toBe(true);
+    const ingest = setup(apiKeyRecord(), fakeApiKeyCache(), 'admin');
+    expect(await ingest.auth.authenticate(`Bearer ${TOKEN}`)).toEqual({
       ok: false,
       code: 'insufficient_scope',
     });

@@ -5,10 +5,14 @@ import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { LogProducer } from '@meterline/log';
 import type { Logger } from '@meterline/observability';
-import { createApiKeyCache, createCustomerCache, createRateLimiter } from '@meterline/redis';
+import {
+  createApiKeyCache,
+  createCustomerCache,
+  createKeyAuthenticator,
+  createRateLimiter,
+} from '@meterline/redis';
 import type { Redis } from '@meterline/redis';
 
-import { createAuthenticator } from './auth.ts';
 import { createCustomerResolver } from './customers.ts';
 import { createIngestHttp } from './http.ts';
 import type { IngestHttp } from './http.ts';
@@ -37,7 +41,8 @@ export function wireIngest(parts: IngestParts): WiredIngest {
   const warn = (what: string) => (error: unknown) => {
     logger.warn({ err: error }, what);
   };
-  const authenticator = createAuthenticator({
+  const authenticator = createKeyAuthenticator({
+    scope: 'ingest',
     cache: createApiKeyCache(redis),
     resolve: (hash) => db.resolveApiKey(hash),
     clock,
