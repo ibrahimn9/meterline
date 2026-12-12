@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@meterline/observability": "workspace:*",
+    "@graphile/logger": "0.3.0",
     "graphile-worker": "0.18.1",
     "pg": "8.23.1"
   },

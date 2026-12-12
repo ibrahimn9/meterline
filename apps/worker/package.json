@@ -1,0 +1,26 @@
+{
+  "name": "@meterline/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Background jobs and cron on graphile-worker: period close, scheduling, pruning (ADR-007, LLD 4 §4).",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@meterline/clickhouse": "workspace:*",
+    "@meterline/db": "workspace:*",
+    "@meterline/domain": "workspace:*",
+    "@meterline/log": "workspace:*",
+    "@meterline/observability": "workspace:*",
+    "@meterline/redis": "workspace:*",
+    "@graphile/logger": "0.3.0",
+    "graphile-worker": "0.18.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@meterline/testing": "workspace:*"
+  }
+}

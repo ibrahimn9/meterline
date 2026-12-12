@@ -25,6 +25,14 @@ afterAll(async () => {
   await t.drop();
 });
 
+const EXTRA_POLICIES = new Map([
+  ['api_keys', 'api_key_resolver to meterline_resolver'],
+  ['tenants', 'meterline_jobs to meterline_jobs'],
+  ['subscriptions', 'meterline_jobs to meterline_jobs'],
+  ['invoices', 'meterline_jobs to meterline_jobs'],
+  ['idempotency_keys', 'meterline_jobs to meterline_jobs'],
+]);
+
 async function countAs(tx: Tx, table: string): Promise<number> {
   const { rows } = await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`);
   return rows[0]?.n ?? -1;
@@ -52,11 +60,11 @@ describe('row-level security catalog (ADR-009)', () => {
         table: row.table,
         enabled: true,
         forced: true,
-        // The only extra policy: api_keys readable by the resolver role (ADR-015).
-        policies:
-          row.table === 'api_keys'
-            ? ['api_key_resolver to meterline_resolver', 'tenant_isolation to public']
-            : ['tenant_isolation to public'],
+        // The only extra policies belong to the NOLOGIN function owners: api_keys readable by the
+        // resolver (ADR-015), and the tables the cron functions scan (ADR-020, migration 0014).
+        policies: EXTRA_POLICIES.has(row.table)
+          ? [EXTRA_POLICIES.get(row.table), 'tenant_isolation to public']
+          : ['tenant_isolation to public'],
       });
     }
   });

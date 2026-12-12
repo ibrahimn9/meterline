@@ -1,0 +1,139 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  activateDueSubscriptions,
+  addJobIfAbsent,
+  duePeriodCloses,
+  pruneIdempotencyKeys,
+} from '../src/index.ts';
+import { seedTenant } from './seed.ts';
+import type { SeededTenant } from './seed.ts';
+import { createTestDatabase, expectPgError } from './support.ts';
+import type { TestDatabase } from './support.ts';
+
+let t: TestDatabase;
+let a: SeededTenant;
+let b: SeededTenant;
+
+// Both seeded subscriptions run [2026-12-01, 2027-01-01) with the default 24 h grace (BR-50).
+const GRACE_OVER = new Date('2027-01-02T00:00:00Z');
+const IN_GRACE = new Date('2027-01-01T23:59:59Z');
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  a = await seedTenant(t.admin, 'ACME');
+  b = await seedTenant(t.admin, 'GLOBEX');
+});
+afterAll(async () => {
+  await t.drop();
+});
+
+describe('due_period_closes (LLD 4 §4.1)', () => {
+  it('lists every tenant’s periods once their grace window has passed', async () => {
+    expect(await t.db.withSystemTx((tx) => duePeriodCloses(tx, IN_GRACE))).toEqual([]);
+    const due = await t.db.withSystemTx((tx) => duePeriodCloses(tx, GRACE_OVER));
+    expect(due.map((d) => d.subscriptionId).sort()).toEqual(
+      [a.subscriptionId, b.subscriptionId].sort(),
+    );
+    expect(due[0]).toMatchObject({
+      periodStart: new Date('2026-12-01T00:00:00Z'),
+      periodEnd: new Date('2027-01-01T00:00:00Z'),
+    });
+  });
+
+  it('follows each tenant’s own grace hours', async () => {
+    await t.admin.query('UPDATE tenants SET grace_hours = 0 WHERE id = $1', [b.tenantId]);
+    const due = await t.db.withSystemTx((tx) => duePeriodCloses(tx, IN_GRACE));
+    expect(due.map((d) => d.subscriptionId)).toEqual([b.subscriptionId]);
+    await t.admin.query('UPDATE tenants SET grace_hours = 24 WHERE id = $1', [b.tenantId]);
+  });
+
+  it('skips periods that already have an invoice, and ended subscriptions', async () => {
+    await t.admin.query(
+      `INSERT INTO invoices (tenant_id, customer_id, subscription_id, period_start, period_end,
+                             plan_version_id)
+       VALUES ($1, $2, $3, '2026-12-01', '2027-01-01', $4)`,
+      [a.tenantId, a.customerId, a.subscriptionId, a.planVersionId],
+    );
+    await t.admin.query(`UPDATE subscriptions SET status = 'terminated' WHERE id = $1`, [
+      b.subscriptionId,
+    ]);
+    expect(await t.db.withSystemTx((tx) => duePeriodCloses(tx, GRACE_OVER))).toEqual([]);
+    await t.admin.query(`UPDATE subscriptions SET status = 'active' WHERE id = $1`, [
+      b.subscriptionId,
+    ]);
+  });
+});
+
+describe('activate_due_subscriptions (BR-40)', () => {
+  it('activates pending subscriptions whose start has arrived', async () => {
+    const { rows } = await t.admin.query<{ id: string }>(
+      `WITH c AS (INSERT INTO customers (tenant_id, external_id, name)
+                  VALUES ($1, 'later', 'Later') RETURNING id)
+       INSERT INTO subscriptions (tenant_id, customer_id, plan_version_id, status, started_at,
+                                  anchor_day, current_period_start, current_period_end)
+       SELECT $1, c.id, $2, 'pending', '2027-02-10T12:00:00Z', 10, '2027-02-10T12:00:00Z',
+              '2027-03-10' FROM c RETURNING id`,
+      [a.tenantId, a.planVersionId],
+    );
+    const before = new Date('2027-02-10T11:59:59Z');
+    expect(await t.db.withSystemTx((tx) => activateDueSubscriptions(tx, before))).toBe(0);
+    const at = new Date('2027-02-10T12:00:00Z');
+    expect(await t.db.withSystemTx((tx) => activateDueSubscriptions(tx, at))).toBe(1);
+    const status = await t.admin.query<{ status: string }>(
+      'SELECT status FROM subscriptions WHERE id = $1',
+      [rows[0]?.id],
+    );
+    expect(status.rows[0]?.status).toBe('active');
+  });
+});
+
+describe('prune_idempotency_keys (LLD 6 §1)', () => {
+  it('deletes only keys older than the cutoff, across tenants', async () => {
+    const dayAgo = new Date(Date.now() - 24 * 3_600_000);
+    expect(await t.db.withSystemTx((tx) => pruneIdempotencyKeys(tx, dayAgo))).toBe(0);
+    const later = new Date(Date.now() + 3_600_000);
+    expect(await t.db.withSystemTx((tx) => pruneIdempotencyKeys(tx, later))).toBe(2);
+  });
+});
+
+describe('addJobIfAbsent', () => {
+  it('keeps the queued job when the same key is added again', async () => {
+    const key = `${a.tenantId}:close:${a.subscriptionId}:2027-01-01T00:00:00.000Z`;
+    const job = { task: 'close_period', jobKey: key, queue: `billing:${a.tenantId}` };
+    await t.db.withSystemTx((tx) =>
+      addJobIfAbsent(tx, { ...job, payload: { tenantId: a.tenantId, barrier: [1, 2] } }),
+    );
+    await t.db.withSystemTx((tx) =>
+      addJobIfAbsent(tx, { ...job, payload: { tenantId: a.tenantId } }),
+    );
+    const { rows } = await t.admin.query<{ payload: unknown }>(
+      'SELECT payload FROM graphile_worker._private_jobs WHERE key = $1',
+      [key],
+    );
+    expect(rows).toEqual([{ payload: { tenantId: a.tenantId, barrier: [1, 2] } }]);
+  });
+});
+
+describe('privileges (ADR-020)', () => {
+  it('gives meterline_system no direct access to tenant tables', async () => {
+    await expectPgError(
+      t.db.withSystemTx((tx) => tx.query('SELECT * FROM subscriptions')),
+      '42501',
+      /permission denied/,
+    );
+  });
+
+  it('does not let a tenant transaction call the cross-tenant functions', async () => {
+    await expectPgError(
+      t.db.withTenantTx(a.tenantId, (tx) => duePeriodCloses(tx, GRACE_OVER)),
+      '42501',
+      /permission denied/,
+    );
+    await expectPgError(
+      t.db.withTenantTx(a.tenantId, (tx) => pruneIdempotencyKeys(tx, GRACE_OVER)),
+      '42501',
+      /permission denied/,
+    );
+  });
+});

@@ -70,3 +70,30 @@ export type {
   SubscriptionRecord,
   SubscriptionStatus,
 } from './subscriptions.ts';
+export {
+  activateDueSubscriptions,
+  addJobIfAbsent,
+  duePeriodCloses,
+  pruneIdempotencyKeys,
+} from './system-jobs.ts';
+export type { DueClose, SystemJob } from './system-jobs.ts';
+export {
+  carriedCredits,
+  finalizeInvoice,
+  findPeriodInvoice,
+  insertDraftInvoice,
+  latestSnapshots,
+  loadBillingPlan,
+  lockPeriodClose,
+  previousPeriodInvoice,
+  tenantBillingSettings,
+} from './billing.ts';
+export type {
+  BilledSnapshot,
+  BillingCharge,
+  BillingPlan,
+  CarriedCredit,
+  NewInvoice,
+  NewInvoiceLine,
+  PeriodInvoice,
+} from './billing.ts';

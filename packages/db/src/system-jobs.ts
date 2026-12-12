@@ -1,0 +1,77 @@
+/**
+ * The worker's cross-tenant side (ADR-020, LLD 4 §4.1). Every function here takes a transaction
+ * opened by `withSystemTx` (meterline_system), which reaches tenant rows only through the
+ * SECURITY DEFINER functions of migration 0014 and queues jobs directly in graphile-worker.
+ */
+import type { Tx } from './tx.ts';
+
+export interface DueClose {
+  tenantId: string;
+  subscriptionId: string;
+  periodStart: Date;
+  periodEnd: Date;
+}
+
+/** LLD 4 §4.1: active or terminating periods past their grace window, with no invoice yet. */
+export async function duePeriodCloses(tx: Tx, now: Date): Promise<DueClose[]> {
+  const { rows } = await tx.query<{
+    tenant_id: string;
+    subscription_id: string;
+    period_start: Date;
+    period_end: Date;
+  }>('SELECT tenant_id, subscription_id, period_start, period_end FROM due_period_closes($1)', [
+    now,
+  ]);
+  return rows.map((row) => ({
+    tenantId: row.tenant_id,
+    subscriptionId: row.subscription_id,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+  }));
+}
+
+/** BR-40: pending subscriptions whose start has arrived become active. Returns how many. */
+export async function activateDueSubscriptions(tx: Tx, now: Date): Promise<number> {
+  const { rows } = await tx.query<{ n: number }>('SELECT activate_due_subscriptions($1) AS n', [
+    now,
+  ]);
+  return rows[0]?.n ?? 0;
+}
+
+/** LLD 6 §1: deletes Idempotency-Key rows created before `before`. Returns how many. */
+export async function pruneIdempotencyKeys(tx: Tx, before: Date): Promise<number> {
+  const { rows } = await tx.query<{ n: number }>('SELECT prune_idempotency_keys($1) AS n', [
+    before,
+  ]);
+  return rows[0]?.n ?? 0;
+}
+
+export interface SystemJob {
+  task: string;
+  payload: Record<string, unknown>;
+  /** The full graphile-worker job key, tenant prefix included (no enqueue_job prefixing here). */
+  jobKey: string;
+  queue?: string;
+  runAt?: Date;
+  maxAttempts?: number;
+}
+
+/**
+ * Queues a job unless one with the same key already exists, running or not. The scheduler uses
+ * this: a queued close may carry barrier targets or a later run time that must not be replaced.
+ */
+export async function addJobIfAbsent(tx: Tx, job: SystemJob): Promise<void> {
+  await tx.query(
+    `SELECT graphile_worker.add_job(
+       identifier => $1, payload => $2::json, queue_name => $3, run_at => $4,
+       max_attempts => $5, job_key => $6, job_key_mode => 'unsafe_dedupe')`,
+    [
+      job.task,
+      JSON.stringify(job.payload),
+      job.queue ?? null,
+      job.runAt ?? null,
+      job.maxAttempts ?? 25,
+      job.jobKey,
+    ],
+  );
+}

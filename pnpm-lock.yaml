@@ -238,13 +238,13 @@ importers:
         version: link:../../packages/redis
       '@nestjs/common':
         specifier: 12.6.3
-        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/core':
         specifier: 12.6.3
-        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-node':
         specifier: 12.6.3
-        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)(supports-color@7.2.0)
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -281,13 +281,13 @@ importers:
         version: link:../../packages/redis
       '@nestjs/common':
         specifier: 12.6.3
-        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/core':
         specifier: 12.6.3
-        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-node':
         specifier: 12.6.3
-        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)(supports-color@7.2.0)
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -297,7 +297,7 @@ importers:
     devDependencies:
       '@confluentinc/kafka-javascript':
         specifier: 1.11.1
-        version: 1.11.1
+        version: 1.11.1(supports-color@7.2.0)
       '@meterline/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -325,7 +325,41 @@ importers:
     devDependencies:
       '@confluentinc/kafka-javascript':
         specifier: 1.11.1
-        version: 1.11.1
+        version: 1.11.1(supports-color@7.2.0)
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
+  apps/worker:
+    dependencies:
+      '@graphile/logger':
+        specifier: 0.3.0
+        version: 0.3.0
+      '@meterline/clickhouse':
+        specifier: workspace:*
+        version: link:../../packages/clickhouse
+      '@meterline/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@meterline/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@meterline/log':
+        specifier: workspace:*
+        version: link:../../packages/log
+      '@meterline/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@meterline/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
+      graphile-worker:
+        specifier: 0.18.1
+        version: 0.18.1(supports-color@7.2.0)(typescript@6.0.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
       '@meterline/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -334,7 +368,7 @@ importers:
     dependencies:
       '@confluentinc/kafka-javascript':
         specifier: 1.11.1
-        version: 1.11.1
+        version: 1.11.1(supports-color@7.2.0)
       '@meterline/clickhouse':
         specifier: workspace:*
         version: link:../packages/clickhouse
@@ -380,6 +414,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@graphile/logger':
+        specifier: 0.3.0
+        version: 0.3.0
       '@meterline/observability':
         specifier: workspace:*
         version: link:../observability
@@ -411,7 +448,7 @@ importers:
     dependencies:
       '@confluentinc/kafka-javascript':
         specifier: 1.11.1
-        version: 1.11.1
+        version: 1.11.1(supports-color@7.2.0)
       '@meterline/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -452,19 +489,19 @@ importers:
     dependencies:
       '@testcontainers/clickhouse':
         specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
+        version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
       '@testcontainers/postgresql':
         specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
+        version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
       '@testcontainers/redis':
         specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
+        version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
       '@testcontainers/redpanda':
         specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
+        version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
       testcontainers:
         specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
+        version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
 
 packages:
 
@@ -2587,9 +2624,9 @@ snapshots:
 
   '@clickhouse/client@1.26.0': {}
 
-  '@confluentinc/kafka-javascript@1.11.1':
+  '@confluentinc/kafka-javascript@1.11.1(supports-color@7.2.0)':
     dependencies:
-      '@mapbox/node-pre-gyp': 2.0.3
+      '@mapbox/node-pre-gyp': 2.0.3(supports-color@7.2.0)
       bindings: 1.5.0
       js-yaml: 4.3.3
       nan: 2.30.0
@@ -2712,19 +2749,19 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@kwsites/file-exists@1.1.1':
+  '@kwsites/file-exists@1.1.1(supports-color@7.2.0)':
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
   '@lukeed/csprng@1.1.0': {}
 
-  '@mapbox/node-pre-gyp@2.0.3':
+  '@mapbox/node-pre-gyp@2.0.3(supports-color@7.2.0)':
     dependencies:
       consola: 3.4.2
       detect-libc: 2.1.2
-      https-proxy-agent: 7.0.6
+      https-proxy-agent: 7.0.6(supports-color@7.2.0)
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.8.6
@@ -2733,10 +2770,10 @@ snapshots:
       - encoding
       - supports-color
 
-  '@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      file-type: 22.3.0
+      file-type: 22.3.0(supports-color@7.2.0)
       iterare: 1.2.1
       load-esm: 1.0.3
       reflect-metadata: 0.2.2
@@ -2746,9 +2783,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
-      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       fast-safe-stringify: 2.1.1
       iterare: 1.2.1
       path-to-regexp: 8.4.2
@@ -2757,11 +2794,11 @@ snapshots:
       tslib: 2.9.1
       uid: 2.0.2
 
-  '@nestjs/platform-node@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@nestjs/platform-node@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)(supports-color@7.2.0)':
     dependencies:
       '@fastify/proxy-addr': 5.1.3
-      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       content-type: 2.1.0
       cookie: 0.7.2
       cookie-signature: 1.2.2
@@ -2777,8 +2814,8 @@ snapshots:
       qs: 6.17.1
       rxjs: 7.8.2
       secure-json-parse: 4.1.1
-      send: 1.2.1
-      serve-static: 2.2.1
+      send: 1.2.1(supports-color@7.2.0)
+      serve-static: 2.2.1(supports-color@7.2.0)
       tslib: 2.9.1
       type-is: 2.1.0
     transitivePeerDependencies:
@@ -2867,46 +2904,46 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@testcontainers/clickhouse@12.2.2(bare-buffer@3.7.4)':
+  '@testcontainers/clickhouse@12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)':
     dependencies:
-      testcontainers: 12.2.2(bare-buffer@3.7.4)
+      testcontainers: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
       - supports-color
 
-  '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)':
+  '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)':
     dependencies:
-      testcontainers: 12.2.2(bare-buffer@3.7.4)
+      testcontainers: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
       - supports-color
 
-  '@testcontainers/redis@12.2.2(bare-buffer@3.7.4)':
+  '@testcontainers/redis@12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)':
     dependencies:
-      testcontainers: 12.2.2(bare-buffer@3.7.4)
+      testcontainers: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
       - supports-color
 
-  '@testcontainers/redpanda@12.2.2(bare-buffer@3.7.4)':
+  '@testcontainers/redpanda@12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)':
     dependencies:
       handlebars: 4.7.10
-      testcontainers: 12.2.2(bare-buffer@3.7.4)
+      testcontainers: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
       - supports-color
 
-  '@tokenizer/inflate@0.6.1':
+  '@tokenizer/inflate@0.6.1(supports-color@7.2.0)':
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       strtok3: 10.8.0
       token-types: 6.2.0
     transitivePeerDependencies:
@@ -3354,10 +3391,6 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  debug@4.4.3:
-    dependencies:
-      ms: 2.1.3
-
   debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
@@ -3376,21 +3409,21 @@ snapshots:
     dependencies:
       yaml: 2.9.1
 
-  docker-modem@5.0.7:
+  docker-modem@5.0.7(supports-color@7.2.0):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       readable-stream: 3.6.2
       split-ca: 1.0.1
       ssh2: 1.17.0
     transitivePeerDependencies:
       - supports-color
 
-  dockerode@5.0.1:
+  dockerode@5.0.1(supports-color@7.2.0):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@grpc/grpc-js': 1.14.7
       '@grpc/proto-loader': 0.7.15
-      docker-modem: 5.0.7
+      docker-modem: 5.0.7(supports-color@7.2.0)
       protobufjs: 7.6.6
       tar-fs: 2.1.6
     transitivePeerDependencies:
@@ -3546,9 +3579,9 @@ snapshots:
     dependencies:
       flat-cache: 6.1.23
 
-  file-type@22.3.0:
+  file-type@22.3.0(supports-color@7.2.0):
     dependencies:
-      '@tokenizer/inflate': 0.6.1
+      '@tokenizer/inflate': 0.6.1(supports-color@7.2.0)
       strtok3: 10.8.0
       token-types: 6.2.0
       uint8array-extras: 1.6.0
@@ -3693,10 +3726,10 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
-  https-proxy-agent@7.0.6:
+  https-proxy-agent@7.0.6(supports-color@7.2.0):
     dependencies:
       agent-base: 7.1.4
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -4078,9 +4111,9 @@ snapshots:
       retry: 0.12.0
       signal-exit: 3.0.7
 
-  properties-reader@3.0.1:
+  properties-reader@3.0.1(supports-color@7.2.0):
     dependencies:
-      '@kwsites/file-exists': 1.1.1
+      '@kwsites/file-exists': 1.1.1(supports-color@7.2.0)
       mkdirp: 3.0.1
     transitivePeerDependencies:
       - supports-color
@@ -4203,9 +4236,9 @@ snapshots:
 
   semver@7.8.6: {}
 
-  send@1.2.1:
+  send@1.2.1(supports-color@7.2.0):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       encodeurl: 2.0.3
       escape-html: 1.0.3
       etag: 1.8.1
@@ -4219,12 +4252,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  serve-static@2.2.1:
+  serve-static@2.2.1(supports-color@7.2.0):
     dependencies:
       encodeurl: 2.0.3
       escape-html: 1.0.3
       parseurl: 1.3.3
-      send: 1.2.1
+      send: 1.2.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -4394,19 +4427,19 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  testcontainers@12.2.2(bare-buffer@3.7.4):
+  testcontainers@12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 4.0.2
       archiver: 7.0.1(bare-buffer@3.7.4)
       async-lock: 1.5.0
       byline: 5.0.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       docker-compose: 1.5.0
-      dockerode: 5.0.1
+      dockerode: 5.0.1(supports-color@7.2.0)
       get-port: 5.1.1
       proper-lockfile: 4.1.2
-      properties-reader: 3.0.1
+      properties-reader: 3.0.1(supports-color@7.2.0)
       ssh2: 1.17.0
       tar-fs: 3.1.4(bare-buffer@3.7.4)
       tmp: 0.2.7
