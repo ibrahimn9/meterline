@@ -1,14 +1,21 @@
 #!/bin/sh
-# Publishes main to the public repository without planning/, requirements/ and system-design/,
-# and with the author email replaced by the GitHub noreply address of the gh login.
+# Publishes main to the public repository without planning/, requirements/, system-design/ and
+# .claude/, and with the author email replaced by the GitHub noreply address of the gh login.
 # A scratch clone is filtered and pushed; the local history is never rewritten. Re-running gives
 # the same commit ids (names and dates are kept), so each publish fast-forwards the last one.
-#   sh scripts/publish-public.sh [remote-url]   (default: the url of the `origin` remote)
+#   sh scripts/publish-public.sh [--replace] [remote-url]   (default: the `origin` remote)
+# --replace force-pushes over the published main: only after changing what is filtered out, which
+# changes every published commit id.
 set -eu
 cd "$(dirname "$0")/.."
 
+replace=no
+if [ "${1:-}" = --replace ]; then
+  replace=yes
+  shift
+fi
 remote="${1:-$(git remote get-url origin)}"
-private='planning requirements system-design'
+private='planning requirements system-design .claude'
 PRIVATE_EMAIL="$(git config --get meterline.allowedEmail)"
 PUBLIC_EMAIL="$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
 export PRIVATE_EMAIL PUBLIC_EMAIL
@@ -48,5 +55,11 @@ fi
 echo "publish: $(git rev-list --count main) commits, head $(git rev-parse --short main)"
 
 # The gh login supplies the credentials; nothing is stored in the git config.
-git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-  push "$remote" main:main
+gh_git() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
+if [ "$replace" = yes ]; then
+  # Replace exactly the main read here: refuses if someone pushed in between.
+  published="$(gh_git ls-remote "$remote" refs/heads/main | cut -f1)"
+  gh_git push --force-with-lease="main:$published" "$remote" main:main
+else
+  gh_git push "$remote" main:main
+fi

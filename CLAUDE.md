@@ -127,7 +127,7 @@ Keep this section up to date when scripts change. Every command below works from
 | One k6 scenario in the pinned k6 image (`ingest_sustained`, `ingest_burst`, `dashboard_api`, `usage_query`; summary JSON in `loadtest/results`) | `sh loadtest/run.sh <scenario> [-e DURATION=1m]` |
 | Bulk-load usage straight into ClickHouse for `usage_query` | `node loadtest/src/preload-usage.ts [--events 50000000]` |
 | Period-close benchmark (needs the four services) | `node loadtest/src/period-close.ts [--subscriptions 10000] [--tenants 1]` |
-| Publish `main` to the public GitHub repo without `planning/`, `requirements/`, `system-design/` (only when Ibrahim asks; uses his `gh` login) | `sh scripts/publish-public.sh` |
+| Publish `main` to the public GitHub repo without `planning/`, `requirements/`, `system-design/`, `.claude/` (only when Ibrahim asks; uses his `gh` login; `--replace` force-pushes after the filtered set changes) | `sh scripts/publish-public.sh` |
 | Secrets scan of the git history (gitleaks in Docker) | `pnpm secrets:scan` |
 | Dependency audit (fails on high/critical) | `pnpm audit:deps` |
 | Everything CI runs, in CI order | `pnpm ci:local` |
