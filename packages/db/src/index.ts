@@ -23,3 +23,16 @@ export type {
   MetricRecord,
   MetricVersionRecord,
 } from './metrics.ts';
+export { recordAudit } from './audit.ts';
+export type { AuditEntry } from './audit.ts';
+export { addPlanVersion, createPlan, getPlan, listPlans } from './plans.ts';
+export type {
+  ChargeInput,
+  ChargeModel,
+  ChargeRecord,
+  PlanRecord,
+  PlanVersionInput,
+  PlanVersionRecord,
+  PlanWriteRefusal,
+  PlanWriteResult,
+} from './plans.ts';

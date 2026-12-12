@@ -54,3 +54,10 @@ export function keyOf(req: IncomingMessage): AuthenticatedKey {
   if (!key) throw new Error('handler reached without an authenticated key');
   return key;
 }
+
+/** The request id the guard assigned (X-Request-Id), for audit entries. */
+export function requestIdOf(req: IncomingMessage): string {
+  const context = contexts.get(req);
+  if (!context) throw new Error('handler reached without a request context');
+  return context.requestId;
+}

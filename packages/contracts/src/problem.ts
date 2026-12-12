@@ -60,6 +60,8 @@ export const API_ERRORS = {
     status: 422,
     title: 'Idempotency-Key was already used for a different request',
   },
+  invalid_charge_config: { status: 422, title: 'A charge breaks a pricing rule' },
+  unknown_metric: { status: 422, title: 'A charge names a metric version that does not exist' },
   rate_limited: { status: 429, title: 'Rate limit exceeded' },
   internal_error: { status: 500, title: 'Internal error' },
   service_unavailable: { status: 503, title: 'Service temporarily unavailable' },
