@@ -26,6 +26,16 @@ export interface Db {
    * Returns revoked and expired keys too: the caller decides, and can cache the answer.
    */
   resolveApiKey(keyHash: Uint8Array): Promise<ApiKeyRecord | null>;
+  /**
+   * LLD 5 §A.3: stores a verified Stripe event in the inbox and queues its processing, in one
+   * transaction, before any tenant is known (ADR-023). False when the event was already stored.
+   */
+  recordStripeEvent(event: {
+    id: string;
+    type: string;
+    objectId: string;
+    payload: string;
+  }): Promise<boolean>;
   /** Readiness (tech spec §5): rejects unless the app pool can run a query. Reads no data. */
   ping(): Promise<void>;
   end(): Promise<void>;
@@ -183,6 +193,13 @@ export function createDb({
             revokedAt: row.revoked_at,
           }
         : null;
+    },
+    async recordStripeEvent(event) {
+      const { rows } = await appPool.query<{ recorded: boolean }>(
+        'SELECT record_stripe_event($1, $2, $3, $4::jsonb) AS recorded',
+        [event.id, event.type, event.objectId, event.payload],
+      );
+      return rows[0]?.recorded === true;
     },
     async ping() {
       await appPool.query('SELECT 1');

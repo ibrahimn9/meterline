@@ -149,3 +149,22 @@ export type {
   EndpointRecord,
   EndpointStatus,
 } from './webhooks.ts';
+export {
+  claimPaymentAttempt,
+  markInvoicePaymentFailed,
+  markStripeEventProcessed,
+  paymentAttemptByNumber,
+  paymentAttempts,
+  paymentCustomer,
+  recordManualPayment,
+  setDefaultPaymentMethod,
+  setStripeCustomerId,
+  stripeEvent,
+  updatePaymentAttempt,
+} from './payments.ts';
+export type {
+  PaymentAttempt,
+  PaymentCustomer,
+  PaymentStatus,
+  StripeEventRecord,
+} from './payments.ts';
