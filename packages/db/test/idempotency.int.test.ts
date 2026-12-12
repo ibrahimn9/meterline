@@ -22,7 +22,8 @@ afterAll(async () => {
 });
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
-const RESPONSE = { status: 201, body: '{"code": "pro", "version": 1}' };
+// Compact and with keys out of jsonb's order: a replay must give back these exact bytes.
+const RESPONSE = { status: 201, body: '{"version":1,"code":"pro","price":"0.000002000"}' };
 
 /** One request: claim, and on a new claim "create" something and store the response. */
 function request(tenantId: string, key: string, body: string, fail = false) {

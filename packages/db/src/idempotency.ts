@@ -5,7 +5,10 @@ export const IDEMPOTENCY_WINDOW_HOURS = 24;
 
 export interface StoredResponse {
   status: number;
-  /** The JSON text sent the first time. */
+  /**
+   * The JSON text sent the first time. Kept in the jsonb column as one JSON string, so a replay
+   * sends the same bytes: jsonb itself would reorder keys and respace the text.
+   */
   body: string;
 }
 
@@ -49,7 +52,7 @@ export async function claimIdempotencyKey(
     response_status: number | null;
     response_body: string | null;
   }>(
-    `SELECT request_hash = $3 AS same, response_status, response_body::text AS response_body
+    `SELECT request_hash = $3 AS same, response_status, response_body #>> '{}' AS response_body
      FROM idempotency_keys WHERE tenant_id = $1 AND key = $2`,
     [tenantId, key, Buffer.from(requestHash)],
   );
@@ -71,7 +74,7 @@ export async function storeIdempotentResponse(
   response: StoredResponse,
 ): Promise<void> {
   await tx.query(
-    `UPDATE idempotency_keys SET response_status = $3, response_body = $4::jsonb
+    `UPDATE idempotency_keys SET response_status = $3, response_body = to_jsonb($4::text)
      WHERE tenant_id = $1 AND key = $2`,
     [tenantId, key, response.status, response.body],
   );
