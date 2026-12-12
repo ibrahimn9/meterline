@@ -92,6 +92,14 @@ services:
       retries: 30
     mem_limit: 128m
 
+  # Egress proxy for outgoing webhooks (ADR-008); the worker reaches tenant URLs only through it.
+  smokescreen:
+    image: ghcr.io/stripe/smokescreen:v1.0.1
+    command: ['--config-file', '/etc/smokescreen/config.yaml']
+    volumes: ['../smokescreen/config.yaml:/etc/smokescreen/config.yaml:ro']
+    ports: ['127.0.0.1:${SMOKESCREEN_PORT:-4750}:4750']
+    mem_limit: 64m
+
 volumes:
   pg-data:
   ch-data:

@@ -7,3 +7,5 @@ export { startRedpanda } from './redpanda.ts';
 export type { StartedRedpanda } from './redpanda.ts';
 export { startRedis } from './redis.ts';
 export type { StartedRedis } from './redis.ts';
+export { startSmokescreen } from './smokescreen.ts';
+export type { StartedSmokescreen } from './smokescreen.ts';

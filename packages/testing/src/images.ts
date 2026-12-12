@@ -8,4 +8,5 @@ export const IMAGES = {
   clickhouse: 'clickhouse/clickhouse-server:26.8.62.8-alpine',
   redpanda: 'redpandadata/redpanda:v26.2.8',
   redis: 'redis:8.8.6-alpine',
+  smokescreen: 'ghcr.io/stripe/smokescreen:v1.0.1',
 } as const;

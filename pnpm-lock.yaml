@@ -514,6 +514,9 @@ importers:
 
   packages/webhooks:
     devDependencies:
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../testing
       fast-check:
         specifier: 4.11.0
         version: 4.11.0

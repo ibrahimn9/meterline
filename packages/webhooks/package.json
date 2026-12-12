@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@meterline/testing": "workspace:*",
     "fast-check": "4.11.0"
   }
 }

@@ -1,0 +1,19 @@
+# Smokescreen, the egress proxy every outgoing webhook goes through (ADR-008, LLD 5 §B.5).
+# No hostname ACL: tenants choose their endpoint hosts, so every public host is allowed and the
+# proxy filters by the address each name resolves to, at connect time. Smokescreen denies private
+# ranges by default; the ranges of LLD 5 §B.5 are listed again here so the list is explicit.
+# On the VPS, the deployment adds the server's own public address to deny_addresses.
+ip: '0.0.0.0'
+port: 4750
+connect_timeout: 10s
+deny_ranges:
+  - '0.0.0.0/8'
+  - '10.0.0.0/8'
+  - '100.64.0.0/10' # CGNAT
+  - '127.0.0.0/8'
+  - '169.254.0.0/16' # link-local, cloud metadata 169.254.169.254
+  - '172.16.0.0/12'
+  - '192.168.0.0/16'
+  - '::1/128'
+  - 'fc00::/7' # unique local
+  - 'fe80::/10' # link-local
