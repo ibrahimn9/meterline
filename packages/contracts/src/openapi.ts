@@ -41,6 +41,8 @@ import {
   upcomingInvoiceResponse,
   usageBreakdownResponse,
   usageDailyResponse,
+  webhookDeliveryListResponse,
+  webhookDeliveryResponse,
   webhookEndpointListResponse,
   webhookEndpointResponse,
   webhookTestResponse,
@@ -320,6 +322,32 @@ const ENDPOINT = {
 };
 
 const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwAAAAAAAAAAA=';
+
+const DELIVERY = {
+  id: '0193b2d1-0000-7000-8000-00000000d001',
+  object: 'webhook_delivery' as const,
+  message_id: '0193b2d1-0000-7000-8000-00000000c001',
+  webhook_id: 'msg_0193b2d1-0000-7000-8000-00000000c001',
+  type: 'invoice.finalized',
+  endpoint: { id: ENDPOINT.id, url: ENDPOINT.url },
+  status: 'dead_lettered' as const,
+  attempt_count: 10,
+  next_attempt_at: null,
+  last_status_code: 503,
+  created_at: T,
+  request: {
+    body: '{"data": {"id": "0193b2c4-0000-7000-8000-000000000042"}, "type": "invoice.finalized"}',
+  },
+  attempts: [
+    {
+      attempted_at: T,
+      duration_ms: 212,
+      status_code: 503,
+      error: null,
+      response_snippet: 'Service Unavailable',
+    },
+  ],
+};
 
 const acmeInvoice = {
   id: ID,
@@ -1637,6 +1665,71 @@ export const OPERATIONS: readonly Operation[] = [
           type: 'ping',
           delivery_id: '0193b2d1-0000-7000-8000-00000000d001',
         },
+      },
+    },
+    problems: ['not_found', 'endpoint_disabled', 'idempotency_key_reused'],
+  },
+  {
+    method: 'get',
+    path: '/v1/webhook-deliveries',
+    operationId: 'listWebhookDeliveries',
+    summary: 'The delivery log, newest first; `?status=dead_lettered` is the dead-letter list',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-05', 'FR-WHK-06'],
+    service: 'api',
+    parameters: [
+      {
+        name: 'status',
+        in: 'query',
+        description: 'Only deliveries in this state.',
+        required: false,
+        schema: z.enum(['pending', 'retrying', 'delivered', 'dead_lettered', 'endpoint_disabled']),
+        example: 'dead_lettered',
+      },
+      {
+        name: 'endpoint',
+        in: 'query',
+        description: 'Only deliveries to this endpoint id.',
+        required: false,
+        schema: z.uuid(),
+      },
+      ...PAGE_PARAMS,
+    ],
+    responses: {
+      200: {
+        description: 'Deliveries with the request body and every attempt.',
+        schema: webhookDeliveryListResponse,
+        example: { data: [DELIVERY], next_cursor: null },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'post',
+    path: '/v1/webhook-deliveries/{id}/redeliver',
+    operationId: 'redeliverWebhook',
+    summary: 'Send a delivery again now; its attempt count is kept for the log',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-06'],
+    service: 'api',
+    idempotent: true,
+    parameters: [
+      {
+        name: 'id',
+        in: 'path',
+        description: 'The delivery id.',
+        required: true,
+        schema: z.uuid(),
+        example: DELIVERY.id,
+      },
+    ],
+    responses: {
+      200: {
+        description: 'The delivery, pending again.',
+        schema: webhookDeliveryResponse,
+        example: { ...DELIVERY, status: 'pending', next_attempt_at: T },
       },
     },
     problems: ['not_found', 'endpoint_disabled', 'idempotency_key_reused'],

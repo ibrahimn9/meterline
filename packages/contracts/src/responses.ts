@@ -448,3 +448,33 @@ export const webhookTestResponse = z.object({
   type: z.literal('ping'),
   delivery_id: uuid,
 });
+
+export const webhookDeliveryResponse = z.object({
+  id: uuid,
+  object: z.literal('webhook_delivery'),
+  message_id: uuid,
+  /** The `webhook-id` header of every attempt. */
+  webhook_id: z.string().startsWith('msg_'),
+  type: z.string(),
+  endpoint: z.object({ id: uuid, url: z.url() }),
+  status: z.enum(['pending', 'retrying', 'delivered', 'dead_lettered', 'endpoint_disabled']),
+  attempt_count: z.int(),
+  next_attempt_at: iso.nullable(),
+  last_status_code: z.int().nullable(),
+  created_at: iso,
+  request: z.object({ body: z.string() }),
+  attempts: z.array(
+    z.object({
+      attempted_at: iso,
+      duration_ms: z.int().nullable(),
+      status_code: z.int().nullable(),
+      error: z.string().nullable(),
+      response_snippet: z.string().nullable(),
+    }),
+  ),
+});
+
+export const webhookDeliveryListResponse = z.object({
+  data: z.array(webhookDeliveryResponse),
+  next_cursor: z.string().nullable(),
+});
