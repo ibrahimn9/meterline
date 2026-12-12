@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 
+import { Logger, runMigrations } from 'graphile-worker';
 import pg from 'pg';
 
 const MIGRATIONS_DIR = new URL('../migrations/', import.meta.url);
@@ -107,9 +108,62 @@ export async function migrate(options: MigrateOptions): Promise<MigrateResult> {
       applied.push(migration.name);
       options.onApplied?.(migration.name);
     }
+    await installJobQueue(options.migrateUrl);
+    await inOwnerTransaction(client, async () => {
+      await client.query(JOB_QUEUE_GRANTS);
+    });
     return { applied, alreadyApplied: migrations.length - applied.length };
   } finally {
     await client.end();
+  }
+}
+
+/**
+ * The worker runs graphile-worker as meterline_system (tech spec §5), which only uses the job
+ * tables; tenant transactions enqueue through enqueue_job() (migration 0013), never directly.
+ * Re-granted on every run because graphile-worker's own migrations may add tables.
+ */
+const JOB_QUEUE_GRANTS = `
+  GRANT USAGE ON SCHEMA graphile_worker TO meterline_system;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA graphile_worker TO meterline_system;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA graphile_worker TO meterline_system;
+  GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA graphile_worker TO meterline_system;
+  -- graphile-worker enables row-level security on its tables without policies, which hides every
+  -- row from a role that does not own them. The worker role gets all rows (ADR-020).
+  DO $$
+  DECLARE r record;
+  BEGIN
+    FOR r IN
+      SELECT c.oid::regclass AS tbl, c.relname
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'graphile_worker' AND c.relkind = 'r' AND c.relrowsecurity
+    LOOP
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'graphile_worker'
+                     AND tablename = r.relname AND policyname = 'meterline_worker') THEN
+        EXECUTE format('CREATE POLICY meterline_worker ON %s TO meterline_system
+                        USING (true) WITH CHECK (true)', r.tbl);
+      END IF;
+    END LOOP;
+  END $$;
+`;
+
+/**
+ * graphile-worker's schema (ADR-007), installed with its own migrations as meterline_owner, so
+ * the job tables belong to the same role as everything else and the worker's start-up check
+ * finds them current.
+ */
+async function installJobQueue(migrateUrl: string): Promise<void> {
+  const pool = new pg.Pool({ connectionString: migrateUrl, max: 1 });
+  // An idle connection's error must not crash the process; the next query reports it.
+  pool.on('error', () => undefined);
+  // Queued before any query of graphile-worker's on this connection.
+  pool.on('connect', (connection) => {
+    void connection.query('SET ROLE meterline_owner');
+  });
+  try {
+    await runMigrations({ pgPool: pool, logger: new Logger(() => () => undefined) });
+  } finally {
+    await pool.end();
   }
 }
 
@@ -143,7 +197,7 @@ async function bootstrap(client: pg.Client, options: MigrateOptions): Promise<vo
   await client.query('GRANT CREATE, USAGE ON SCHEMA public TO meterline_owner');
   await client.query('GRANT USAGE ON SCHEMA public TO meterline_app, meterline_system');
   // PostgreSQL requires a function's new owner to hold CREATE on its schema (ADR-015).
-  // meterline_resolver cannot log in and only meterline_owner, which already has CREATE,
-  // can become it, so this widens nothing.
-  await client.query('GRANT CREATE, USAGE ON SCHEMA public TO meterline_resolver');
+  // meterline_resolver and meterline_jobs cannot log in and only meterline_owner, which already
+  // has CREATE, can become them, so this widens nothing.
+  await client.query('GRANT CREATE, USAGE ON SCHEMA public TO meterline_resolver, meterline_jobs');
 }

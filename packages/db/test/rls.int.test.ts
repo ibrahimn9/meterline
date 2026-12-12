@@ -68,6 +68,7 @@ describe('row-level security catalog (ADR-009)', () => {
     );
     expect(roles).toEqual([
       { rolname: 'meterline_app', rolsuper: false, rolbypassrls: false, rolcanlogin: true },
+      { rolname: 'meterline_jobs', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
       { rolname: 'meterline_owner', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
       { rolname: 'meterline_resolver', rolsuper: false, rolbypassrls: false, rolcanlogin: false },
       { rolname: 'meterline_system', rolsuper: false, rolbypassrls: false, rolcanlogin: true },

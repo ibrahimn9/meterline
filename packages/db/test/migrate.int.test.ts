@@ -41,8 +41,9 @@ describe('migrate (LLD 1 §5, NFR-MNT-05)', () => {
       '0010_audit.sql',
       '0011_tenant_scoped_foreign_keys.sql',
       '0012_api_key_resolver.sql',
+      '0013_jobs.sql',
     ]);
-    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 12 });
+    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 13 });
 
     const { rows } = await t.admin.query<{ owner: string }>(
       `SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE relname = 'schema_migrations'`,
