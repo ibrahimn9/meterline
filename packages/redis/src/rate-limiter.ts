@@ -15,6 +15,11 @@ export interface RateLimiterOptions {
   instances?: number;
   /** Upper bound on one Redis call before falling back; the budget is p95 < 50 ms. */
   timeoutMs?: number;
+  /**
+   * Redis key prefix of the buckets: 'rl' for ingest's events (default); the management API keeps
+   * a separate bucket per tenant for its requests (LLD 6 §1).
+   */
+  keyPrefix?: string;
   /** Microsecond clock for the fallback. */
   nowUs?: () => number;
   onFallback?(error: unknown): void;
@@ -25,12 +30,13 @@ export interface RateLimiter {
   take(tenantId: string, cost: number, limit: RateLimit): Promise<TakeResult>;
 }
 
-export function rateLimitKey(tenantId: string): string {
-  return `rl:${tenantId}`;
+export function rateLimitKey(tenantId: string, prefix = 'rl'): string {
+  return `${prefix}:${tenantId}`;
 }
 
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   const instances = options.instances ?? 1;
+  const keyPrefix = options.keyPrefix ?? 'rl';
   const nowUs =
     options.nowUs ?? (() => Math.floor(performance.timeOrigin * 1000 + performance.now() * 1000));
   const redis = options.redis.withCommandOptions({
@@ -42,7 +48,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   async function viaRedis(tenantId: string, cost: number, limit: RateLimit): Promise<TakeResult> {
     const interval = emissionIntervalUs(limit);
     const call = {
-      keys: [rateLimitKey(tenantId)],
+      keys: [rateLimitKey(tenantId, keyPrefix)],
       arguments: [String(interval), String(interval * limit.burst), String(cost)],
     };
     let reply: unknown;

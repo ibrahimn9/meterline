@@ -7,8 +7,8 @@ import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { OffsetReader } from '@meterline/log';
 import type { Logger } from '@meterline/observability';
-import { createApiKeyCache, createKeyAuthenticator } from '@meterline/redis';
-import type { KeyAuthenticator, Redis } from '@meterline/redis';
+import { createApiKeyCache, createKeyAuthenticator, createRateLimiter } from '@meterline/redis';
+import type { KeyAuthenticator, RateLimit, RateLimiter, Redis } from '@meterline/redis';
 
 import { createEventLookup } from './events/event-lookup.ts';
 import type { EventLookup } from './events/event-lookup.ts';
@@ -24,8 +24,13 @@ export interface ApiParts {
   eventsTopic?: string;
 }
 
+/** LLD 6 §1: 50 req/s per tenant; a burst of one second's worth. */
+export const MANAGEMENT_RATE_LIMIT: RateLimit = { ratePerSecond: 50, burst: 50 };
+
 export interface WiredApi {
   authenticator: KeyAuthenticator;
+  limiter: RateLimiter;
+  db: Db;
   events: EventLookup;
   logger: Logger;
   /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
@@ -54,9 +59,18 @@ export function wireApi(parts: ApiParts): WiredApi {
     readWatermarks: (tenantId) =>
       db.withTenantTx(tenantId, (tx) => readWatermarks(tx, eventsTopic)),
   });
+  const limiter = createRateLimiter({
+    redis,
+    keyPrefix: 'rl:api',
+    onFallback: (error) => {
+      logger.warn({ err: error }, 'management rate limiter using the in-process fallback');
+    },
+  });
   const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
   return {
     authenticator,
+    limiter,
+    db,
     events,
     logger,
     ready: async () => {

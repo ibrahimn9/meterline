@@ -18,6 +18,8 @@ export class ApiProblem extends Error {
   readonly code: ApiErrorCode;
   readonly detail: string | undefined;
   readonly errors: { pointer: string; message: string }[] | undefined;
+  /** Sent as Retry-After (429). */
+  retryAfterSeconds: number | undefined;
 
   constructor(
     code: ApiErrorCode,
@@ -53,7 +55,11 @@ export class ProblemFilter implements ExceptionFilter {
       res.destroy();
       return;
     }
-    res.writeHead(body.status, { 'Content-Type': 'application/problem+json' });
+    const retryAfter = exception instanceof ApiProblem ? exception.retryAfterSeconds : undefined;
+    res.writeHead(body.status, {
+      'Content-Type': 'application/problem+json',
+      ...(retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) }),
+    });
     res.end(JSON.stringify(body));
   }
 
@@ -74,7 +80,8 @@ export class ProblemFilter implements ExceptionFilter {
       const status = exception.getStatus();
       if (status === 404) return apiProblem('not_found', requestId);
       if (status === 405) return apiProblem('method_not_allowed', requestId);
-      if (status < 500) return apiProblem('invalid_request', requestId);
+      // Nest's own messages for routing errors ("URI Too Long", …) carry no request data.
+      if (status < 500) return apiProblem('invalid_request', requestId, exception.message);
     }
     this.logger.error({ err: exception, requestId }, 'api request failed');
     return apiProblem('internal_error', requestId);

@@ -9,3 +9,9 @@ export { loadCustomerAcceptance, loadTenantLimits } from './customers.ts';
 export type { CustomerAcceptance } from './customers.ts';
 export { allocateInvoiceNumber, InvoiceNumberExhaustedError } from './numbering.ts';
 export type { InvoiceNumberRequest } from './numbering.ts';
+export {
+  claimIdempotencyKey,
+  IDEMPOTENCY_WINDOW_HOURS,
+  storeIdempotentResponse,
+} from './idempotency.ts';
+export type { IdempotencyClaim, StoredResponse } from './idempotency.ts';

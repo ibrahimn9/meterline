@@ -39,7 +39,11 @@ let app: INestApplication;
 let topic: string;
 let a: SeededTenant;
 let b: SeededTenant;
-const adminKey = { a: `ml_admin_${randomUUID()}`, b: `ml_admin_${randomUUID()}` };
+const adminKey = {
+  a: `ml_admin_${randomUUID()}`,
+  b: `ml_admin_${randomUUID()}`,
+  c: `ml_admin_${randomUUID()}`,
+};
 const ingestKey = { a: `ml_ingest_${randomUUID()}` };
 
 async function addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void> {
@@ -62,6 +66,8 @@ beforeAll(async () => {
   b = await seedTenant(t.admin, 'GLOBEX');
   await addKey(a.tenantId, 'admin', adminKey.a);
   await addKey(b.tenantId, 'admin', adminKey.b);
+  const c = await seedTenant(t.admin, 'INITECH');
+  await addKey(c.tenantId, 'admin', adminKey.c);
   await addKey(a.tenantId, 'ingest', ingestKey.a);
   topic = await createTopic(PARTITIONS);
   redis = await connectRedis({ url: inject('redis').url, onError: () => undefined });
@@ -191,10 +197,30 @@ describe('authentication and errors (LLD 6 §1)', () => {
     expect(res.json()).toMatchObject({ code: 'not_found' });
   });
 
-  it('refuses a transaction_id longer than 128 characters with 400', async () => {
+  it('refuses a transaction_id longer than 128 characters with 400, accepts 128', async () => {
     const res = await get(`/v1/events/${'x'.repeat(129)}`, adminKey.a);
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ code: 'invalid_request' });
+    expect(res.json()).toMatchObject({
+      code: 'invalid_request',
+      detail: 'transaction_id must be 1 to 128 printable ASCII characters',
+    });
+    await catchUp();
+    const longest = await get(`/v1/events/${'x'.repeat(128)}`, adminKey.a);
+    expect(longest.statusCode).toBe(404);
+    expect(longest.json()).toMatchObject({ code: 'not_found' });
+  });
+
+  it('limits a tenant to 50 requests/s with 429 and Retry-After, per tenant (LLD 6 §1)', async () => {
+    // An invalid id is refused by the handler after the guard, so each request is cheap.
+    const url = `/v1/events/${'x'.repeat(129)}`;
+    const responses = await Promise.all(Array.from({ length: 70 }, () => get(url, adminKey.c)));
+    const limited = responses.filter((r) => r.statusCode === 429);
+    expect(limited.length).toBeGreaterThan(0);
+    expect(responses.filter((r) => r.statusCode === 400).length).toBeLessThan(70);
+    expect(limited[0]?.headers['retry-after']).toMatch(/^[1-9][0-9]*$/);
+    expect(limited[0]?.json()).toMatchObject({ code: 'rate_limited', status: 429 });
+    // Another tenant's bucket is untouched.
+    expect((await get(url, adminKey.b)).statusCode).toBe(400);
   });
 
   it('serves health without a key', async () => {

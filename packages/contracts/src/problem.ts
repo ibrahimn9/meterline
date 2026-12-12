@@ -54,6 +54,11 @@ export const API_ERRORS = {
   insufficient_scope: { status: 403, title: 'API key cannot use the management API' },
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
+  payload_too_large: { status: 413, title: 'Request body is too large' },
+  idempotency_key_reused: {
+    status: 422,
+    title: 'Idempotency-Key was already used for a different request',
+  },
   rate_limited: { status: 429, title: 'Rate limit exceeded' },
   internal_error: { status: 500, title: 'Internal error' },
   service_unavailable: { status: 503, title: 'Service temporarily unavailable' },

@@ -18,6 +18,7 @@ import type { Logger } from '@meterline/observability';
 import { renderLookup } from './events/event-lookup.ts';
 import { contextOf, keyOf } from './http/context.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
+import { MANAGEMENT_RATE_LIMIT } from './wire.ts';
 import type { WiredApi } from './wire.ts';
 
 const WIRED = Symbol('WiredApi');
@@ -40,6 +41,13 @@ class AdminKeyGuard implements CanActivate {
     const outcome = await this.wired.authenticator.authenticate(req.headers.authorization);
     if (!outcome.ok) throw new ApiProblem(outcome.code);
     ctx.key = outcome.key;
+    // LLD 6 §1: 50 requests/s per tenant on the management API.
+    const taken = await this.wired.limiter.take(outcome.key.tenantId, 1, MANAGEMENT_RATE_LIMIT);
+    if (!taken.allowed) {
+      const problem = new ApiProblem('rate_limited', 'the management API allows 50 requests/s');
+      problem.retryAfterSeconds = taken.retryAfterSeconds;
+      throw problem;
+    }
     return true;
   }
 }
@@ -133,7 +141,9 @@ export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
       controllers: [EventsController, HealthController],
       providers: [{ provide: WIRED, useValue: wired }],
     },
-    new NodeAdapter(),
+    // The router's default refuses parameters over 100 characters before any guard runs; ids go
+    // up to 128 (transaction_id) or `ext:` + 255 code points (LLD 6 §1). Handlers check lengths.
+    new NodeAdapter({ maxParamLength: 1024 }),
     options,
   );
   app.useGlobalFilters(new ProblemFilter(wired.logger));
