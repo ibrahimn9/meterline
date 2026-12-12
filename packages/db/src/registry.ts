@@ -49,6 +49,29 @@ export async function registerEvents(
   return rows.map((row) => ({ txnKey: row.txn_key, inserted: row.inserted }));
 }
 
+/**
+ * FR-UI-06: later copies of an event that arrived in the same sink batch as its first copy. The
+ * batch keeps only the first (LLD 3 §3.1 keepFirstByKey), and registerEvents cannot touch a row
+ * twice in one statement, so the copies are added here, in the same transaction, after it: a retry
+ * then counts the same whether or not it shared a batch with the original.
+ */
+export async function recordBatchCopies(
+  tx: Tx,
+  tenantId: string,
+  copies: ReadonlyMap<string, number>,
+): Promise<void> {
+  if (copies.size === 0) return;
+  const entries = [...copies];
+  await tx.query(
+    `UPDATE event_registry r
+        SET duplicate_count = r.duplicate_count + d.n,
+            last_duplicate_at = now()
+       FROM unnest($2::uuid[], $3::int[]) AS d(txn_key, n)
+      WHERE r.tenant_id = $1 AND r.txn_key = d.txn_key`,
+    [tenantId, entries.map(([transactionId]) => txnKey(transactionId)), entries.map(([, n]) => n)],
+  );
+}
+
 /** What the registry knows about one event (FR-ING-10, ADR-019). */
 export interface RegistryRecord {
   customerId: string;

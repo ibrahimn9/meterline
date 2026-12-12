@@ -126,7 +126,7 @@ test('a new workspace bills its first usage', async ({ page, request }) => {
   await expect(page.locator('.tile-value').first()).toHaveText('3');
   await shot(page, '06-overview');
   await page.goto('/events');
-  await expect(page.getByText(/Accepted 3 · Duplicates \d+ · Rejected 0/)).toBeVisible();
+  await expect(page.getByText('Accepted 3 · Duplicates 1 · Rejected 0')).toBeVisible();
   await shot(page, '07-events');
 
   // 9. Rotate the key (FR-TEN-05): a new key is shown once, the old one expires after the overlap.

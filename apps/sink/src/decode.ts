@@ -18,8 +18,11 @@ export interface InvalidRecord {
 export interface DecodedBatch {
   /** Valid envelopes, first copy of each (tenant, transaction_id) only, in offset order. */
   unique: DecodedEvent[];
-  /** Later copies within the batch (LLD 3 §3.1 keepFirstByKey); counted as duplicates. */
-  inBatchDuplicates: number;
+  /**
+   * Later copies within the batch (LLD 3 §3.1 keepFirstByKey): never stored, but counted as
+   * duplicates, in the outcome and on the first copy's registry row.
+   */
+  copies: DecodedEvent[];
   invalid: InvalidRecord[];
 }
 
@@ -38,7 +41,7 @@ export function decodeBatch(records: readonly LogRecord[]): DecodedBatch {
   const unique: DecodedEvent[] = [];
   const invalid: InvalidRecord[] = [];
   const seen = new Set<string>();
-  let inBatchDuplicates = 0;
+  const copies: DecodedEvent[] = [];
   for (const record of records) {
     const decoded = decodeEnvelope(record.value);
     if (!decoded.ok) {
@@ -52,13 +55,13 @@ export function decodeBatch(records: readonly LogRecord[]): DecodedBatch {
     }
     const key = messageKey(envelope.tenant_id, envelope.txn);
     if (seen.has(key)) {
-      inBatchDuplicates += 1;
+      copies.push({ envelope, offset: record.offset });
       continue;
     }
     seen.add(key);
     unique.push({ envelope, offset: record.offset });
   }
-  return { unique, inBatchDuplicates, invalid };
+  return { unique, copies, invalid };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { findRegistryEntry, registerEvents, txnKey } from '../src/index.ts';
+import { findRegistryEntry, recordBatchCopies, registerEvents, txnKey } from '../src/index.ts';
 import { seedTenant } from './seed.ts';
 import type { SeededTenant } from './seed.ts';
 import { createTestDatabase } from './support.ts';
@@ -116,6 +116,51 @@ describe('registerEvents (ADR-003 layer 2)', () => {
   it('returns an empty result for an empty batch without a query', async () => {
     const result = await t.db.withTenantTx(a.tenantId, (tx) => registerEvents(tx, a.tenantId, []));
     expect(result).toEqual([]);
+  });
+});
+
+describe('recordBatchCopies (FR-UI-06)', () => {
+  const read = async (transactionId: string) => {
+    const { rows } = await t.admin.query<{ duplicate_count: number; dup: boolean }>(
+      `SELECT duplicate_count, last_duplicate_at IS NOT NULL AS dup
+       FROM event_registry WHERE tenant_id = $1 AND txn_key = $2`,
+      [a.tenantId, txnKey(transactionId)],
+    );
+    return rows[0];
+  };
+
+  it('counts later copies of a batch on the first copy, as a retry in another batch would be', async () => {
+    await t.db.withTenantTx(a.tenantId, async (tx) => {
+      await registerEvents(tx, a.tenantId, [
+        { transactionId: 'copy_1', customerId: a.customerId, eventTs },
+        { transactionId: 'copy_2', customerId: a.customerId, eventTs },
+      ]);
+      await recordBatchCopies(tx, a.tenantId, new Map([['copy_1', 2]]));
+    });
+    expect(await read('copy_1')).toEqual({ duplicate_count: 2, dup: true });
+    expect(await read('copy_2')).toEqual({ duplicate_count: 0, dup: false });
+
+    // A later retry adds to the same count.
+    await t.db.withTenantTx(a.tenantId, (tx) =>
+      registerEvents(tx, a.tenantId, [
+        { transactionId: 'copy_1', customerId: a.customerId, eventTs },
+      ]),
+    );
+    expect(await read('copy_1')).toEqual({ duplicate_count: 3, dup: true });
+  });
+
+  it('changes nothing for an empty map, an unknown id or another tenant (RLS)', async () => {
+    await t.db.withTenantTx(a.tenantId, async (tx) => {
+      await registerEvents(tx, a.tenantId, [
+        { transactionId: 'copy_rls', customerId: a.customerId, eventTs },
+      ]);
+      await recordBatchCopies(tx, a.tenantId, new Map());
+      await recordBatchCopies(tx, a.tenantId, new Map([['never_registered', 1]]));
+    });
+    await t.db.withTenantTx(b.tenantId, (tx) =>
+      recordBatchCopies(tx, b.tenantId, new Map([['copy_rls', 5]])),
+    );
+    expect(await read('copy_rls')).toEqual({ duplicate_count: 0, dup: false });
   });
 });
 

@@ -46,7 +46,8 @@ describe('decodeBatch (LLD 3 §3.1)', () => {
     ]);
     // The first copy wins (FR-ING-04): its properties, not the later one's.
     expect(result.unique[0]?.envelope.props).toBe('{"tokens":1}');
-    expect(result.inBatchDuplicates).toBe(1);
+    // The later copy, for the registry's duplicate count.
+    expect(result.copies.map((e) => [e.offset, e.envelope.txn])).toEqual([[12n, 'a']]);
     expect(result.invalid).toEqual([]);
   });
 

@@ -100,7 +100,8 @@ describe('storeBatch (LLD 3 §3.1)', () => {
     const outcome = await storeBatch(deps(), batchOf(topic, 2, 40n, [...evts, first]));
     expect(outcome).toEqual({ stored: 5, duplicates: 1, invalid: 0 });
     expect(await stored('ok_')).toEqual({ physical: 5, final: 5 });
-    expect(await registry('ok_')).toEqual({ rows: 5, duplicates: 0 });
+    // The later copy is not stored, but the registry counts it (FR-UI-06).
+    expect(await registry('ok_')).toEqual({ rows: 5, duplicates: 1 });
     expect(await watermark(topic, 2)).toBe(46n);
     // Both tenants' rows, each under its own tenant.
     expect(
@@ -109,6 +110,32 @@ describe('storeBatch (LLD 3 §3.1)', () => {
         { b: b.tenantId },
       ),
     ).toBe('2');
+  });
+});
+
+describe('retries within one batch (FR-UI-06)', () => {
+  it('count like retries in later batches, and roll back with the batch', async () => {
+    const topic = `t.${randomUUID()}`;
+    const evts = events('ib_', 2);
+    const [x, y] = evts;
+    if (!x || !y) throw new Error('no events');
+    const crash = deps({ insertEvents: () => Promise.reject(new Crash('killed')) });
+    const batch = batchOf(topic, 0, 0n, [x, x, y, x]);
+    await expect(storeBatch(crash, batch)).rejects.toThrow(Crash);
+    expect(await registry('ib_')).toEqual({ rows: 0, duplicates: 0 });
+
+    expect(await storeBatch(deps(), batch)).toEqual({ stored: 2, duplicates: 2, invalid: 0 });
+    expect(await stored('ib_')).toEqual({ physical: 2, final: 2 });
+    expect(await registry('ib_')).toEqual({ rows: 2, duplicates: 2 });
+
+    // The same transaction in a later batch adds one more, whatever batch the copies were in.
+    expect(await storeBatch(deps(), batchOf(topic, 0, 4n, [x]))).toEqual({
+      stored: 0,
+      duplicates: 1,
+      invalid: 0,
+    });
+    expect(await stored('ib_')).toEqual({ physical: 2, final: 2 });
+    expect(await registry('ib_')).toEqual({ rows: 2, duplicates: 3 });
   });
 });
 

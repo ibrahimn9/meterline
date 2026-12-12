@@ -1,5 +1,5 @@
 import type { EventRow, RejectionRow } from '@meterline/clickhouse';
-import { advanceWatermark, registerEvents, txnKey } from '@meterline/db';
+import { advanceWatermark, recordBatchCopies, registerEvents, txnKey } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import type { LogMessage, PartitionBatch } from '@meterline/log';
@@ -45,6 +45,17 @@ function groupByTenant(events: readonly DecodedEvent[]): Map<string, DecodedEven
   return groups;
 }
 
+/** Later copies per tenant, as transaction id → number of copies. */
+function countCopies(copies: readonly DecodedEvent[]): Map<string, Map<string, number>> {
+  const byTenant = new Map<string, Map<string, number>>();
+  for (const { envelope } of copies) {
+    const counts = byTenant.get(envelope.tenant_id) ?? new Map<string, number>();
+    counts.set(envelope.txn, (counts.get(envelope.txn) ?? 0) + 1);
+    byTenant.set(envelope.tenant_id, counts);
+  }
+  return byTenant;
+}
+
 function toRow(event: DecodedEvent, partition: number): EventRow {
   const { envelope } = event;
   return {
@@ -72,7 +83,8 @@ export async function storeBatch(
   deps: EventSinkDeps,
   batch: PartitionBatch,
 ): Promise<BatchOutcome> {
-  const { unique, inBatchDuplicates, invalid } = decodeBatch(batch.records);
+  const { unique, copies, invalid } = decodeBatch(batch.records);
+  const copiesByTenant = countCopies(copies);
 
   if (invalid.length > 0) {
     await deps.sendDeadLetters(
@@ -97,8 +109,8 @@ export async function storeBatch(
   const stored = await deps.db.withSinkTx(async (tx) => {
     const fresh: DecodedEvent[] = [];
     for (const [tenantId, group] of groupByTenant(unique)) {
-      const outcomes = await tx.asTenant(tenantId, (tenantTx) =>
-        registerEvents(
+      const outcomes = await tx.asTenant(tenantId, async (tenantTx) => {
+        const registered = await registerEvents(
           tenantTx,
           tenantId,
           group.map(({ envelope }) => ({
@@ -106,8 +118,11 @@ export async function storeBatch(
             customerId: envelope.customer_id,
             eventTs: new Date(envelope.ts),
           })),
-        ),
-      );
+        );
+        // After the upsert, so the first copy's row exists; rolled back with the batch.
+        await recordBatchCopies(tenantTx, tenantId, copiesByTenant.get(tenantId) ?? new Map());
+        return registered;
+      });
       // RETURNING order is not the input order: match by key.
       const inserted = new Set(outcomes.filter((o) => o.inserted).map((o) => o.txnKey));
       for (const event of group) {
@@ -126,7 +141,7 @@ export async function storeBatch(
 
   return {
     stored,
-    duplicates: unique.length - stored + inBatchDuplicates,
+    duplicates: unique.length - stored + copies.length,
     invalid: invalid.length,
   };
 }
