@@ -171,11 +171,7 @@ describe('declines and retries (FR-PAY-04)', () => {
       },
     ]);
 
-    // Attempt 1's failure time is its updated_at; pin it so the schedule is exact.
-    await h.t.admin.query(
-      `UPDATE payment_attempts SET updated_at = $2 WHERE invoice_id = $1 AND attempt_no = 1`,
-      [id, NOW],
-    );
+    // Attempt 1's failure time comes from the job's clock, so the schedule is exact.
     for (const [attempt, nextDays] of [
       [2, 3],
       [3, 7],

@@ -121,7 +121,7 @@ async function failAttempt(
   },
   now: Date,
 ): Promise<Date | null> {
-  await updatePaymentAttempt(tx, tenantId, attempt.id, change);
+  await updatePaymentAttempt(tx, tenantId, attempt.id, change, now);
   if (!UNPAID.includes(invoice.status)) return null;
   await markInvoicePaymentFailed(tx, tenantId, invoice.id);
   await emitInvoice(tx, tenantId, 'invoice.payment_failed', invoice, now);
@@ -159,11 +159,17 @@ export async function applyPaymentIntent(
 
     switch (pi.status) {
       case 'succeeded': {
-        await updatePaymentAttempt(tx, tenantId, attempt.id, {
-          status: 'succeeded',
-          failureCode: null,
-          paymentIntentId: pi.id,
-        });
+        await updatePaymentAttempt(
+          tx,
+          tenantId,
+          attempt.id,
+          {
+            status: 'succeeded',
+            failureCode: null,
+            paymentIntentId: pi.id,
+          },
+          now,
+        );
         if (invoice.status === 'voided') return { kind: 'paid_after_void' };
         if (!UNPAID.includes(invoice.status)) return { kind: 'unchanged', status: 'succeeded' };
         await markInvoicePaid(tx, tenantId, invoice.id, now);
@@ -199,11 +205,17 @@ export async function applyPaymentIntent(
       case 'requires_confirmation':
       case 'requires_capture': {
         if (attempt.status === 'pending' && attempt.stripePaymentIntentId === null) {
-          await updatePaymentAttempt(tx, tenantId, attempt.id, {
-            status: 'pending',
-            failureCode: null,
-            paymentIntentId: pi.id,
-          });
+          await updatePaymentAttempt(
+            tx,
+            tenantId,
+            attempt.id,
+            {
+              status: 'pending',
+              failureCode: null,
+              paymentIntentId: pi.id,
+            },
+            now,
+          );
         }
         return { kind: 'pending' };
       }
@@ -236,21 +248,33 @@ export async function chargeInvoice(
     const due = invoice.totalCents - invoice.creditedCents;
     if (due <= 0n) {
       // ADR-023: credit notes already cover the invoice; nothing is left to collect.
-      await updatePaymentAttempt(tx, tenantId, attempt.id, {
-        status: 'succeeded',
-        failureCode: null,
-        note: 'covered by credit notes',
-      });
+      await updatePaymentAttempt(
+        tx,
+        tenantId,
+        attempt.id,
+        {
+          status: 'succeeded',
+          failureCode: null,
+          note: 'covered by credit notes',
+        },
+        now,
+      );
       await markInvoicePaid(tx, tenantId, invoice.id, now);
       await emitInvoice(tx, tenantId, 'invoice.paid', invoice, now);
       return { kind: 'done', outcome: { kind: 'covered' } };
     }
     if (due > BigInt(MAX_STRIPE_AMOUNT)) {
       // No retry can succeed: the tenant settles it outside Stripe (FR-PAY-05).
-      await updatePaymentAttempt(tx, tenantId, attempt.id, {
-        status: 'failed',
-        failureCode: 'amount_too_large',
-      });
+      await updatePaymentAttempt(
+        tx,
+        tenantId,
+        attempt.id,
+        {
+          status: 'failed',
+          failureCode: 'amount_too_large',
+        },
+        now,
+      );
       if (invoice.status === 'finalized') {
         await markInvoicePaymentFailed(tx, tenantId, invoice.id);
         await emitInvoice(tx, tenantId, 'invoice.payment_failed', invoice, now);

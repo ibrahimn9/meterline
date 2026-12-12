@@ -1,9 +1,11 @@
+import { enqueueCharge } from '@meterline/db';
+import { TEST_CARDS } from '@meterline/stripe/testing';
 import type { Runner } from 'graphile-worker';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startWorker } from '../src/runner.ts';
 import { schedulePeriodCloses } from '../src/tasks.ts';
-import { createHarness, seedBilling, usage } from './support.ts';
+import { createHarness, finalizedInvoice, giveCard, seedBilling, usage } from './support.ts';
 import type { Billing, Harness } from './support.ts';
 
 let h: Harness;
@@ -83,5 +85,100 @@ describe('the worker process (ADR-007, LLD 4 §4.1)', () => {
       [id],
     );
     expect(state.rows).toEqual([{ status: 'active', type: 'subscription.started' }]);
+  });
+});
+
+/** Polls `read` until `done` accepts its value or 15 s pass; returns the last value. */
+async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  const deadline = Date.now() + 15_000;
+  let value = await read();
+  while (!done(value) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    value = await read();
+  }
+  return value;
+}
+
+describe('payments through the running worker (LLD 5 Part A)', () => {
+  const attempts = async (invoiceId: string) => {
+    const { rows } = await h.t.admin.query<{ attempt_no: number; failure_code: string | null }>(
+      `SELECT attempt_no, failure_code FROM payment_attempts WHERE invoice_id = $1
+        ORDER BY attempt_no`,
+      [invoiceId],
+    );
+    return rows;
+  };
+
+  it("runs the close's charge and its retries to the end when no card is on file", async () => {
+    const { rows } = await h.t.admin.query<{ id: string }>(
+      'SELECT id FROM invoices WHERE subscription_id = $1',
+      [initech.subscriptionId],
+    );
+    const id = rows[0]?.id ?? '';
+    // The clock says 2026-12-02, so every retry is already due and runs at once.
+    const settled = await until(
+      () => attempts(id),
+      (list) => list.length === 4,
+    );
+    expect(settled).toEqual(
+      [1, 2, 3, 4].map((n) => ({ attempt_no: n, failure_code: 'no_payment_method' })),
+    );
+    const status = await h.t.admin.query<{ status: string }>(
+      'SELECT status FROM invoices WHERE id = $1',
+      [id],
+    );
+    expect(status.rows[0]?.status).toBe('payment_failed');
+  });
+
+  it('saves a card from a received Stripe event, then collects a queued charge', async () => {
+    h.setNow(new Date().toISOString());
+    await giveCard(h, initech, null);
+    const { rows } = await h.t.admin.query<{ stripe_customer_id: string }>(
+      'SELECT stripe_customer_id FROM customers WHERE id = $1',
+      [initech.customerId],
+    );
+    const session = await h.stripe.createSetupSession({
+      customer: rows[0]?.stripe_customer_id ?? '',
+      successUrl: 'https://app.example/ok',
+      cancelUrl: 'https://app.example/cancel',
+      metadata: { meterline_customer_id: initech.customerId, tenant_id: initech.tenantId },
+    });
+    h.stripe.completeSetup(session.id, TEST_CARDS.visa);
+    await h.t.db.recordStripeEvent({
+      id: 'evt_worker_setup',
+      type: 'checkout.session.completed',
+      objectId: session.id,
+      payload: '{}',
+    });
+    const card = await until(
+      async () =>
+        (
+          await h.t.admin.query<{ default_payment_method: string | null }>(
+            'SELECT default_payment_method FROM customers WHERE id = $1',
+            [initech.customerId],
+          )
+        ).rows[0]?.default_payment_method,
+      (value) => value === TEST_CARDS.visa,
+    );
+    expect(card).toBe(TEST_CARDS.visa);
+
+    const invoiceId = await finalizedInvoice(h, initech, 4321);
+    await h.t.db.withTenantTx(initech.tenantId, (tx) =>
+      enqueueCharge(tx, initech.tenantId, invoiceId, 1),
+    );
+    const status = await until(
+      async () =>
+        (
+          await h.t.admin.query<{ status: string }>('SELECT status FROM invoices WHERE id = $1', [
+            invoiceId,
+          ])
+        ).rows[0]?.status,
+      (value) => value === 'paid',
+    );
+    expect(status).toBe('paid');
+    expect(h.stripe.paymentCalls.at(-1)).toMatchObject({
+      amount: 4321,
+      idempotencyKey: `ml-pi-${invoiceId}-1`,
+    });
   });
 });

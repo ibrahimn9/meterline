@@ -188,12 +188,14 @@ export async function updatePaymentAttempt(
     paymentIntentId?: string;
     note?: string;
   },
+  /** From the job's clock: a failure's time schedules the retries (FR-PAY-04). */
+  at: Date,
 ): Promise<void> {
   await tx.query(
     `UPDATE payment_attempts
         SET status = $3::payment_status, failure_code = $4,
             stripe_payment_intent_id = coalesce($5, stripe_payment_intent_id),
-            note = coalesce($6, note), updated_at = now()
+            note = coalesce($6, note), updated_at = $7
       WHERE tenant_id = $1 AND id = $2`,
     [
       tenantId,
@@ -202,6 +204,7 @@ export async function updatePaymentAttempt(
       change.failureCode,
       change.paymentIntentId ?? null,
       change.note ?? null,
+      at,
     ],
   );
 }

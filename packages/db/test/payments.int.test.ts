@@ -76,11 +76,17 @@ describe('payment attempts and Stripe ids (LLD 1 §3.7)', () => {
     expect(again.id).toBe(first.id);
     expect(first).toMatchObject({ attemptNo: 2, status: 'pending', manual: false });
     await t.db.withTenantTx(a.tenantId, (tx) =>
-      updatePaymentAttempt(tx, a.tenantId, first.id, {
-        status: 'failed',
-        failureCode: 'card_declined',
-        paymentIntentId: 'pi_test_42',
-      }),
+      updatePaymentAttempt(
+        tx,
+        a.tenantId,
+        first.id,
+        {
+          status: 'failed',
+          failureCode: 'card_declined',
+          paymentIntentId: 'pi_test_42',
+        },
+        new Date('2026-12-12T09:00:00Z'),
+      ),
     );
     await t.db.withTenantTx(a.tenantId, (tx) =>
       recordManualPayment(tx, a.tenantId, a.finalizedInvoiceId, 'Bank transfer'),
@@ -95,6 +101,7 @@ describe('payment attempts and Stripe ids (LLD 1 §3.7)', () => {
       [3, 'succeeded', null, true, 'Bank transfer'],
     ]);
     expect(list[1]?.stripePaymentIntentId).toBe('pi_test_42');
+    expect(list[1]?.updatedAt).toEqual(new Date('2026-12-12T09:00:00Z'));
   });
 
   it('sets the Stripe customer once and the card only on that Stripe customer', async () => {
