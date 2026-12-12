@@ -1,4 +1,4 @@
-import type { ClickHouseClient } from '@clickhouse/client';
+import type { ClickHouseClient, ClickHouseSettings } from '@clickhouse/client';
 
 import { dateTime64 } from './inserts.ts';
 
@@ -37,6 +37,8 @@ export interface UsageScope {
 export interface CompiledQuery {
   readonly query: string;
   readonly params: Readonly<Record<string, unknown>>;
+  /** Per-query settings beyond the SQL's own SETTINGS clause. */
+  readonly settings?: ClickHouseSettings;
 }
 
 /** A plain decimal string, e.g. "1234.5" or "0": never a JavaScript number (ADR-004). */
@@ -69,6 +71,8 @@ const NO_RAW_VALUE = `${RAW_VALUE} IN ('', 'null')`;
 interface Expressions {
   readonly quantity: string;
   readonly ignored: string;
+  /** True for one event when it has a value the aggregation can use. */
+  readonly usable: string;
 }
 
 function expressions(metric: MetricDefinition): Expressions {
@@ -79,59 +83,87 @@ function expressions(metric: MetricDefinition): Expressions {
   }
   switch (metric.aggregation) {
     case 'count':
-      return { quantity: 'count()', ignored: 'toUInt64(0)' };
+      return { quantity: 'count()', ignored: 'toUInt64(0)', usable: 'true' };
     case 'sum':
-      return { quantity: `sum(${NUMERIC_VALUE})`, ignored: `countIf(${NUMERIC_VALUE} IS NULL)` };
+      return {
+        quantity: `sum(${NUMERIC_VALUE})`,
+        ignored: `countIf(${NUMERIC_VALUE} IS NULL)`,
+        usable: `${NUMERIC_VALUE} IS NOT NULL`,
+      };
     case 'max':
-      return { quantity: `max(${NUMERIC_VALUE})`, ignored: `countIf(${NUMERIC_VALUE} IS NULL)` };
+      return {
+        quantity: `max(${NUMERIC_VALUE})`,
+        ignored: `countIf(${NUMERIC_VALUE} IS NULL)`,
+        usable: `${NUMERIC_VALUE} IS NOT NULL`,
+      };
     case 'unique_count':
       return {
         quantity: `uniqExactIf(${RAW_VALUE}, NOT (${NO_RAW_VALUE}))`,
         ignored: `countIf(${NO_RAW_VALUE})`,
+        usable: `NOT (${NO_RAW_VALUE})`,
       };
   }
 }
 
-function filterClauses(filters: readonly MetricFilter[], params: Record<string, unknown>): string {
-  return filters
-    .map((filter, i) => {
-      const prop = `f${String(i)}_prop`;
-      params[prop] = filter.property;
-      if (filter.op === 'eq') {
-        if (filter.values.length !== 1) {
-          throw new InvalidMetricDefinitionError('an eq filter takes exactly one value');
-        }
-        params[`f${String(i)}_value`] = filter.values[0];
-        return `\n  AND JSONExtractString(properties, {${prop}:String}) = {f${String(i)}_value:String}`;
+/** LLD 2 §4.2: one condition per filter, binding its property and values. */
+function filterConditions(
+  filters: readonly MetricFilter[],
+  params: Record<string, unknown>,
+): string[] {
+  return filters.map((filter, i) => {
+    const prop = `f${String(i)}_prop`;
+    params[prop] = filter.property;
+    if (filter.op === 'eq') {
+      if (filter.values.length !== 1) {
+        throw new InvalidMetricDefinitionError('an eq filter takes exactly one value');
       }
-      params[`f${String(i)}_values`] = filter.values;
-      return `\n  AND JSONExtractString(properties, {${prop}:String}) IN {f${String(i)}_values:Array(String)}`;
-    })
-    .join('');
+      params[`f${String(i)}_value`] = filter.values[0];
+      return `JSONExtractString(properties, {${prop}:String}) = {f${String(i)}_value:String}`;
+    }
+    params[`f${String(i)}_values`] = filter.values;
+    return `JSONExtractString(properties, {${prop}:String}) IN {f${String(i)}_values:Array(String)}`;
+  });
+}
+
+interface WhereInput {
+  readonly tenantId: string;
+  /** Omitted only by the tenant-wide metric preview. */
+  readonly customerId?: string;
+  readonly metric: MetricDefinition;
+  readonly fromMs: number;
+  readonly toMs: number;
 }
 
 /**
  * The one place a usage WHERE clause is built: the tenant comes first and is always bound
- * (ADR-009, LLD 2 §4). Returns the clause and the parameters it binds.
+ * (ADR-009, LLD 2 §4). Returns the clause (filters included unless `withFilters` is false), the
+ * filter conditions on their own, and the parameters bound.
  */
-function scoped(scope: UsageScope): { where: string; params: Record<string, unknown> } {
-  if (scope.toMs <= scope.fromMs) {
+function scoped(
+  input: WhereInput,
+  withFilters = true,
+): { where: string; conditions: string[]; params: Record<string, unknown> } {
+  if (input.toMs <= input.fromMs) {
     throw new InvalidMetricDefinitionError('the range end must be after its start');
   }
   const params: Record<string, unknown> = {
-    tenantId: scope.tenantId,
-    customerId: scope.customerId,
-    code: scope.metric.code,
-    from: dateTime64(scope.fromMs),
-    to: dateTime64(scope.toMs),
+    tenantId: input.tenantId,
+    code: input.metric.code,
+    from: dateTime64(input.fromMs),
+    to: dateTime64(input.toMs),
   };
-  if (scope.metric.property !== null) params.prop = scope.metric.property;
-  const where = `WHERE tenant_id   = {tenantId:UUID}
-  AND customer_id = {customerId:UUID}
+  if (input.customerId !== undefined) params.customerId = input.customerId;
+  if (input.metric.property !== null) params.prop = input.metric.property;
+  const conditions = filterConditions(input.metric.filters, params);
+  const where = `WHERE tenant_id   = {tenantId:UUID}${
+    input.customerId === undefined ? '' : '\n  AND customer_id = {customerId:UUID}'
+  }
   AND code        = {code:String}
   AND timestamp  >= {from:DateTime64(3, 'UTC')}
-  AND timestamp  <  {to:DateTime64(3, 'UTC')}${filterClauses(scope.metric.filters, params)}`;
-  return { where, params };
+  AND timestamp  <  {to:DateTime64(3, 'UTC')}${
+    withFilters ? conditions.map((c) => `\n  AND ${c}`).join('') : ''
+  }`;
+  return { where, conditions, params };
 }
 
 /** LLD 2 §4.3: the billing aggregate (period close, estimate, recomputation). */
@@ -208,6 +240,68 @@ ${where}
   AND JSONExtractString(properties, {groupBy:String}) NOT IN {shown:Array(String)}
 ${FINAL_SETTINGS}`,
     params: { ...params, groupBy, shown },
+  };
+}
+
+/** The tenant's events of one code in [fromMs, toMs), all customers: the metric preview. */
+export interface PreviewScope {
+  readonly tenantId: string;
+  readonly metric: MetricDefinition;
+  readonly fromMs: number;
+  readonly toMs: number;
+}
+
+/**
+ * The preview scans all of a tenant's customers, which the sort key cannot narrow below the
+ * tenant and month: a draft definition must not hold a ClickHouse thread for long.
+ */
+const PREVIEW_SETTINGS: ClickHouseSettings = { max_execution_time: 10 };
+
+/** How many recent events the preview shows, filtered out or not. */
+export const PREVIEW_SAMPLE_SIZE = 20;
+
+/** UI support (LLD 6 §2, blueprint S6): the draft metric's aggregate over all customers. */
+/** Rebuilt field by field: an object that also carries a customerId must not narrow the preview. */
+function tenantWide(scope: PreviewScope): WhereInput {
+  return {
+    tenantId: scope.tenantId,
+    metric: scope.metric,
+    fromMs: scope.fromMs,
+    toMs: scope.toMs,
+  };
+}
+
+export function compilePreviewAggregate(scope: PreviewScope): CompiledQuery {
+  const { quantity, ignored } = expressions(scope.metric);
+  const { where, params } = scoped(tenantWide(scope));
+  return {
+    query: `SELECT
+    ${quantity} AS quantity,
+    ${ignored} AS ignored_events,
+    count() AS matched_events
+FROM events FINAL
+${where}
+${FINAL_SETTINGS}`,
+    params,
+    settings: PREVIEW_SETTINGS,
+  };
+}
+
+/** The most recent events of the code, each marked as matching the filters and usable or not. */
+export function compilePreviewSample(scope: PreviewScope): CompiledQuery {
+  const { usable } = expressions(scope.metric);
+  const { where, conditions, params } = scoped(tenantWide(scope), false);
+  const matched = conditions.length === 0 ? 'true' : conditions.map((c) => `(${c})`).join(' AND ');
+  return {
+    query: `SELECT transaction_id, toString(timestamp) AS event_ts, properties,
+       toBool(${matched}) AS matched, toBool(${usable}) AS usable
+FROM events FINAL
+${where}
+ORDER BY timestamp DESC, transaction_id
+LIMIT ${String(PREVIEW_SAMPLE_SIZE)}
+${FINAL_SETTINGS}`,
+    params,
+    settings: PREVIEW_SETTINGS,
   };
 }
 
@@ -291,6 +385,7 @@ async function select<T>(client: ClickHouseClient, compiled: CompiledQuery): Pro
     query: compiled.query,
     query_params: compiled.params,
     format: 'JSONEachRow',
+    ...(compiled.settings === undefined ? {} : { clickhouse_settings: compiled.settings }),
   });
   return result.json<T>();
 }
@@ -353,5 +448,45 @@ export async function findEvent(
     properties: row.properties,
     receivedAt: row.received,
     ingestedAt: row.ingested,
+  };
+}
+
+export interface PreviewSampleEvent {
+  readonly transactionId: string;
+  /** ClickHouse text form, 'YYYY-MM-DD hh:mm:ss.sss' UTC. */
+  readonly timestamp: string;
+  readonly properties: string;
+  /** 'filtered_out': fails a filter; 'ignored': no usable value (FR-MET-04); else 'counted'. */
+  readonly status: 'counted' | 'filtered_out' | 'ignored';
+}
+
+export interface MetricPreview {
+  readonly aggregate: UsageAggregate;
+  readonly sample: readonly PreviewSampleEvent[];
+}
+
+export async function queryPreview(
+  client: ClickHouseClient,
+  scope: PreviewScope,
+): Promise<MetricPreview> {
+  const [[row], sample] = await Promise.all([
+    select<AggregateRow>(client, compilePreviewAggregate(scope)),
+    select<{
+      transaction_id: string;
+      event_ts: string;
+      properties: string;
+      matched: boolean;
+      usable: boolean;
+    }>(client, compilePreviewSample(scope)),
+  ]);
+  if (row === undefined) throw new Error('preview aggregate returned no row');
+  return {
+    aggregate: aggregate(row),
+    sample: sample.map((event) => ({
+      transactionId: event.transaction_id,
+      timestamp: event.event_ts,
+      properties: event.properties,
+      status: !event.matched ? 'filtered_out' : event.usable ? 'counted' : 'ignored',
+    })),
   };
 }

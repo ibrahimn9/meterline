@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+
+import { insertEvents } from '@meterline/clickhouse';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startApi } from './support.ts';
@@ -246,5 +249,80 @@ describe('isolation (FR-TEN-07)', () => {
   it('lets two tenants use the same code independently', async () => {
     const res = await post('/v1/metrics', b.adminKey, { ...llmTokens, code: 'only_in_a' });
     expect(res.statusCode).toBe(201);
+  });
+});
+
+describe('POST /v1/metrics/{code}/preview (LLD 6 §2, blueprint S6)', () => {
+  const DAY = 86_400_000;
+
+  async function events(tenant: Tenant, rows: { ageMs: number; properties: string }[]) {
+    const now = Date.now();
+    await insertEvents(
+      api.ch.client,
+      rows.map((r, i) => ({
+        tenantId: tenant.tenantId,
+        customerId: tenant.customerId,
+        code: 'preview_tokens',
+        timestampMs: now - r.ageMs,
+        transactionId: `evt_${randomUUID()}`,
+        properties: r.properties,
+        receivedAtMs: now - r.ageMs + i,
+        sourcePartition: 0,
+        sourceOffset: 0n,
+      })),
+      `preview-test:${randomUUID()}`,
+    );
+  }
+
+  it("runs a draft over the tenant's last 7 days without saving anything", async () => {
+    await events(a, [
+      { ageMs: 60_000, properties: '{"tokens":1200.000000000001,"model":"large"}' },
+      { ageMs: 120_000, properties: '{"tokens":90,"model":"small"}' },
+      { ageMs: 180_000, properties: '{"tokens":"12","model":"large"}' },
+      { ageMs: 8 * DAY, properties: '{"tokens":5000,"model":"large"}' },
+    ]);
+    await events(b, [{ ageMs: 60_000, properties: '{"tokens":7777,"model":"large"}' }]);
+
+    const res = await post('/v1/metrics/preview_tokens/preview', a.adminKey, {
+      aggregation: 'sum',
+      property: 'tokens',
+      filters: [{ property: 'model', op: 'eq', values: ['large'] }],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('"properties":{"tokens":1200.000000000001,"model":"large"}');
+    const body = res.json<{
+      code: string;
+      from: string;
+      to: string;
+      matched_events: number;
+      quantity: string;
+      ignored_events: number;
+      sample: { status: string }[];
+    }>();
+    expect(body).toMatchObject({
+      code: 'preview_tokens',
+      matched_events: 2,
+      quantity: '1200.000000000001',
+      ignored_events: 1,
+    });
+    expect(Date.parse(body.to) - Date.parse(body.from)).toBe(7 * DAY);
+    expect(body.sample.map((e) => e.status)).toEqual(['counted', 'filtered_out', 'ignored']);
+    const saved = await api.request('GET', '/v1/metrics/preview_tokens', { token: a.adminKey });
+    expect(saved.statusCode).toBe(404);
+  });
+
+  it('refuses an invalid draft with 400', async () => {
+    const res = await post('/v1/metrics/preview_tokens/preview', a.adminKey, {
+      aggregation: 'sum',
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("isolation: tenant B's preview sees only tenant B's events (FR-TEN-07)", async () => {
+    const res = await post('/v1/metrics/preview_tokens/preview', b.adminKey, {
+      aggregation: 'sum',
+      property: 'tokens',
+    });
+    expect(res.json()).toMatchObject({ matched_events: 1, quantity: '7777' });
   });
 });

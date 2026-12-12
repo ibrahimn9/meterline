@@ -6,6 +6,8 @@ import {
   compileBreakdownRest,
   compileDaily,
   compileEventLookup,
+  compilePreviewAggregate,
+  compilePreviewSample,
   compileRejectionLookup,
   InvalidMetricDefinitionError,
 } from '../src/index.ts';
@@ -40,6 +42,8 @@ function everyQuery(): [string, CompiledQuery][] {
     [`daily ${aggregation}`, compileDaily(scope(aggregation))],
     [`breakdown ${aggregation}`, compileBreakdown(scope(aggregation), HOSTILE)],
     [`rest ${aggregation}`, compileBreakdownRest(scope(aggregation), HOSTILE, [HOSTILE])],
+    [`preview ${aggregation}`, compilePreviewAggregate(scope(aggregation))],
+    [`preview sample ${aggregation}`, compilePreviewSample(scope(aggregation))],
   ]).concat([
     ['rejection lookup', compileRejectionLookup('0193b7a0-0000-7000-8000-00000000000a', HOSTILE)],
     [
@@ -116,5 +120,16 @@ describe('usage query builder (LLD 2 §4, ADR-009)', () => {
   it('refuses an empty or reversed range', () => {
     const empty = { ...scope('count'), toMs: Date.UTC(2026, 10, 12) };
     expect(() => compileAggregate(empty)).toThrow(InvalidMetricDefinitionError);
+  });
+
+  it('previews across all customers and keeps filters out of the sample WHERE clause', () => {
+    const aggregate = compilePreviewAggregate(scope('sum'));
+    expect(aggregate.query).not.toContain('customer_id');
+    expect(aggregate.query).toContain('AND JSONExtractString(properties, {f0_prop:String})');
+    expect(aggregate.settings).toEqual({ max_execution_time: 10 });
+    const sample = compilePreviewSample(scope('sum'));
+    expect(sample.query).not.toContain('customer_id');
+    expect(sample.query).not.toMatch(/AND JSONExtractString/);
+    expect(sample.query).toContain('toBool((JSONExtractString(properties, {f0_prop:String})');
   });
 });

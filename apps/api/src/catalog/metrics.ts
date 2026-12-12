@@ -7,9 +7,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { Controller, Get, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { createMetricSchema, metricCodeSchema, metricDefinitionSchema } from '@meterline/contracts';
+import { queryPreview } from '@meterline/clickhouse';
+import type { MetricPreview } from '@meterline/clickhouse';
 import { addMetricVersion, createMetric, getMetric, listMetrics } from '@meterline/db';
 import type { MetricRecord, MetricVersionRecord } from '@meterline/db';
 
+import { isoFromClickHouse } from '../events/event-lookup.ts';
 import type { WiredApi } from '../wire.ts';
 import { parseBody, readJsonBody } from '../http/body.ts';
 import { keyOf } from '../http/context.ts';
@@ -39,6 +42,30 @@ export function renderMetric(metric: MetricRecord) {
     current_version: current === undefined ? null : renderVersion(current),
     versions: metric.versions.map(renderVersion),
   };
+}
+
+/** Blueprint S6: "Preview on the last 7 days of events". */
+export const PREVIEW_DAYS = 7;
+
+/** The preview body; each sample's stored properties are spliced in unchanged (ADR-004). */
+export function renderPreview(code: string, fromMs: number, toMs: number, preview: MetricPreview) {
+  const sample = preview.sample.map((event) => {
+    const head = JSON.stringify({
+      transaction_id: event.transactionId,
+      timestamp: isoFromClickHouse(event.timestamp),
+      status: event.status,
+    });
+    return `${head.slice(0, -1)},"properties":${event.properties}}`;
+  });
+  const head = JSON.stringify({
+    code,
+    from: new Date(fromMs).toISOString(),
+    to: new Date(toMs).toISOString(),
+    matched_events: Number(preview.aggregate.matchedEvents),
+    quantity: preview.aggregate.quantity,
+    ignored_events: Number(preview.aggregate.ignoredEvents),
+  });
+  return `${head.slice(0, -1)},"sample":[${sample.join(',')}]}`;
 }
 
 function codeOf(code: string): string {
@@ -127,5 +154,31 @@ export class MetricsController {
       return { status: 201, body: JSON.stringify(renderMetric(metric)) };
     });
     sendJson(res, response);
+  }
+
+  /**
+   * UI support (LLD 6 §2, blueprint S6): a draft definition over the tenant's last 7 days of
+   * events with this code, nothing saved. The code need not be a metric yet (a new metric).
+   * Read-only, so an Idempotency-Key is accepted and has nothing to protect.
+   */
+  @Post(':code/preview')
+  async preview(
+    @Param('code') code: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const metricCode = codeOf(code);
+    const body = await readJsonBody(req);
+    const definition = parseBody(metricDefinitionSchema, body.value);
+    const toMs = this.wired.clock.nowMs();
+    const fromMs = toMs - PREVIEW_DAYS * 86_400_000;
+    const preview = await queryPreview(this.wired.clickhouse, {
+      tenantId,
+      metric: { code: metricCode, ...definition },
+      fromMs,
+      toMs,
+    });
+    sendJson(res, { status: 200, body: renderPreview(metricCode, fromMs, toMs, preview) });
   }
 }

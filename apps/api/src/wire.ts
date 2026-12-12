@@ -31,6 +31,8 @@ export interface WiredApi {
   authenticator: KeyAuthenticator;
   limiter: RateLimiter;
   db: Db;
+  clickhouse: ClickHouseClient;
+  clock: Clock;
   events: EventLookup;
   logger: Logger;
   /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
@@ -71,6 +73,8 @@ export function wireApi(parts: ApiParts): WiredApi {
     authenticator,
     limiter,
     db,
+    clickhouse,
+    clock,
     events,
     logger,
     ready: async () => {

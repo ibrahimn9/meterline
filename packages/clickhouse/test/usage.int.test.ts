@@ -12,6 +12,7 @@ import {
   queryAggregate,
   queryBreakdown,
   queryDaily,
+  queryPreview,
 } from '../src/index.ts';
 import type { EventRow, MetricDefinition, UsageScope } from '../src/index.ts';
 import { createTestClickHouse } from './support.ts';
@@ -355,5 +356,41 @@ describe('rejection lookup (LLD 2 §4.6, ADR-019)', () => {
     const found = await findRejections(ch.client, tenantId, 'evt_retried');
     expect(found).toHaveLength(REJECTION_LOOKUP_LIMIT);
     expect(found[0]?.rejectedAt).toBe('2026-12-03 18:00:00.012');
+  });
+});
+
+describe('metric preview (LLD 6 §2, blueprint S6)', () => {
+  it('aggregates over every customer of the tenant and marks a recent sample', async () => {
+    const tenantId = randomUUID();
+    const one = { tenantId, customerId: randomUUID() };
+    const two = { tenantId, customerId: randomUUID() };
+    await insert([
+      row(one, NOV_20, '{"tokens":1200,"model":"large"}'),
+      row(two, NOV_20 + 1, '{"tokens":90,"model":"small"}'),
+      row(two, NOV_20 + 2, '{"tokens":"12","model":"large"}'),
+      row(one, NOV_20 + 3, '{"tokens":300,"model":"large"}', 'other_code'),
+    ]);
+    await insert([
+      row(
+        { tenantId: randomUUID(), customerId: one.customerId },
+        NOV_20,
+        '{"tokens":5,"model":"large"}',
+      ),
+    ]);
+    const preview = await queryPreview(ch.client, {
+      tenantId,
+      metric: metric({
+        aggregation: 'sum',
+        filters: [{ property: 'model', op: 'eq', values: ['large'] }],
+      }),
+      fromMs: PERIOD_START,
+      toMs: PERIOD_END,
+    });
+    expect(preview.aggregate).toEqual({ quantity: '1200', ignoredEvents: 1n, matchedEvents: 2n });
+    expect(preview.sample.map((e) => [e.properties, e.status])).toEqual([
+      ['{"tokens":"12","model":"large"}', 'ignored'],
+      ['{"tokens":90,"model":"small"}', 'filtered_out'],
+      ['{"tokens":1200,"model":"large"}', 'counted'],
+    ]);
   });
 });
