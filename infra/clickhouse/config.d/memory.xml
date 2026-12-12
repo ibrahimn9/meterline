@@ -7,4 +7,15 @@
     <logger>
         <level>warning</level>
     </logger>
+    <!--
+      ClickHouse's own profiling logs, off: merging metric_log (about 2,100 columns) peaked at
+      800 MB a merge, every second, and pushed the server past max_server_memory_usage under the
+      load tests, failing small usage queries. query_log, part_log and asynchronous_metric_log
+      stay for diagnosis.
+    -->
+    <metric_log remove="1"/>
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <query_metric_log remove="1"/>
 </clickhouse>
