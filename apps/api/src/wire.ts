@@ -1,7 +1,7 @@
 /** Builds the api from its connections; shared by main.ts and the integration tests. */
 import { findEvent, findRejections } from '@meterline/clickhouse';
 import type { ClickHouseClient } from '@meterline/clickhouse';
-import { findRegistryEntry, markApiKeyUsed, readWatermarks } from '@meterline/db';
+import { findRegistryEntry, markApiKeyUsed, readSinkProgress, readWatermarks } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
@@ -62,6 +62,12 @@ export const MANAGEMENT_RATE_LIMIT: RateLimit = { ratePerSecond: 50, burst: 50 }
 /** NFR-SEC-08: sign-in and sign-up per client address: 10 at once, then one every 6 s. */
 export const AUTH_RATE_LIMIT: RateLimit = { ratePerSecond: 1 / 6, burst: 10 };
 
+export interface SinkLag {
+  caughtUp: boolean;
+  /** 0 when caught up; null while a partition behind has never been stored from. */
+  lagSeconds: number | null;
+}
+
 export interface WiredApi {
   authenticator: KeyAuthenticator;
   /** Dashboard sessions (ADR-024). */
@@ -76,6 +82,8 @@ export interface WiredApi {
   clickhouse: ClickHouseClient;
   clock: Clock;
   events: EventLookup;
+  /** FR-UI-06: whether the sink has stored everything the broker holds, and for how long not. */
+  sinkLag(tenantId: string): Promise<SinkLag>;
   /** Ingest's acceptance cache (LLD 3 §2.3): dropped when a customer's answer changes. */
   customerCache: CustomerCache;
   /** Upcoming-invoice estimates, 30 s per customer (LLD 4 §7). */
@@ -128,6 +136,27 @@ export function wireApi(parts: ApiParts): WiredApi {
     readWatermarks: (tenantId) =>
       db.withTenantTx(tenantId, (tx) => readWatermarks(tx, eventsTopic)),
   });
+  /**
+   * The lag is the longest time a partition that is behind has gone without its watermark
+   * moving: an upper bound on how long its oldest unstored event has waited. The end offsets are
+   * read first, as in the event lookup, so a partition the sink catches up meanwhile shows as
+   * caught up rather than behind.
+   */
+  const sinkLag = async (tenantId: string): Promise<SinkLag> => {
+    const targets = await offsets.endOffsets(eventsTopic);
+    // sink_watermarks is not tenant data and has no RLS; meterline_app may read it.
+    const progress = await db.withTenantTx(tenantId, (tx) => readSinkProgress(tx, eventsTopic));
+    let lagSeconds: number | null = 0;
+    let caughtUp = true;
+    for (const [partition, target] of targets) {
+      const stored = progress.get(partition);
+      if ((stored?.committedOffset ?? 0n) >= target) continue;
+      caughtUp = false;
+      if (stored === undefined) lagSeconds = null;
+      else if (lagSeconds !== null) lagSeconds = Math.max(lagSeconds, stored.idleSeconds);
+    }
+    return { caughtUp, lagSeconds };
+  };
   const limiter = createRateLimiter({
     redis,
     keyPrefix: 'rl:api',
@@ -154,6 +183,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     clickhouse,
     clock,
     events,
+    sinkLag,
     customerCache: createCustomerCache(redis),
     estimateCache: createEstimateCache(redis),
     secretBox: createSecretBox(parts.masterKey),

@@ -467,6 +467,49 @@ export const rotatedApiKeyResponse = z.object({
   previous: apiKeyResponse,
 });
 
+/** A count of events: small enough for a JSON number (well under 2^53). */
+const eventCount = z.int().nonnegative();
+
+/** FR-UI-06: the ingestion overview, zero-filled hour by hour, oldest first. */
+export const ingestionStatsResponse = z.object({
+  object: z.literal('ingestion_stats'),
+  range: z.enum(['24h', '7d']),
+  /** Start of the first hour shown. */
+  from: iso,
+  /** The time the stats were read. */
+  to: iso,
+  totals: z.object({
+    /** Stored events, by the time ingest accepted them; pending ones join when stored. */
+    accepted: eventCount,
+    /** Stored events received again in the window and deduplicated, each counted once. */
+    duplicates: eventCount,
+    rejected: eventCount,
+  }),
+  hourly: z.array(z.object({ hour: iso, accepted: eventCount, rejected: eventCount })),
+  /** Largest first. */
+  rejections_by_reason: z.array(z.object({ reason: z.string(), count: eventCount })),
+  sink: z.object({
+    caught_up: z.boolean(),
+    /** 0 when caught up; null while a partition has never been stored from. */
+    lag_seconds: z.number().nonnegative().nullable(),
+  }),
+});
+
+export const ingestRejectionResponse = z.object({
+  object: z.literal('ingest_rejection'),
+  rejected_at: iso,
+  stage: z.enum(['ingest', 'sink']),
+  reason: z.string(),
+  transaction_id: z.string(),
+  /** The first 512 bytes of the rejected event, as received (LLD 2 §2). */
+  sample: z.string(),
+});
+
+export const ingestRejectionListResponse = z.object({
+  data: z.array(ingestRejectionResponse),
+  next_cursor: z.null(),
+});
+
 /** FR-AUD-01/02: one append-only entry; `before`/`after` are the changed object's views. */
 export const auditEntryResponse = z.object({
   /** The log's sequence number, as a string: it is a 64-bit integer. */

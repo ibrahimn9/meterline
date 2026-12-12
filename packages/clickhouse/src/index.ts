@@ -82,3 +82,12 @@ export type {
 } from './usage.ts';
 export { compileRejectionLookup, findRejections, REJECTION_LOOKUP_LIMIT } from './rejections.ts';
 export type { StoredRejection } from './rejections.ts';
+export {
+  compileAcceptedHourly,
+  compileRecentRejections,
+  compileRejectionsHourly,
+  queryAcceptedHourly,
+  queryRecentRejections,
+  queryRejectionsHourly,
+} from './ingestion.ts';
+export type { HourlyCount, HourlyRejections, HourWindow, RecentRejection } from './ingestion.ts';

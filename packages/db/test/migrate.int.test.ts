@@ -47,8 +47,9 @@ describe('migrate (LLD 1 §5, NFR-MNT-05)', () => {
       '0016_webhook_outbox.sql',
       '0017_stripe_inbox.sql',
       '0018_dashboard_auth.sql',
+      '0019_registry_duplicates_index.sql',
     ]);
-    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 18 });
+    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 19 });
 
     const { rows } = await t.admin.query<{ owner: string }>(
       `SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE relname = 'schema_migrations'`,

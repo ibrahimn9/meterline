@@ -33,3 +33,35 @@ export async function readWatermarks(tx: Tx, topic: string): Promise<Map<number,
   );
   return new Map(rows.map((row) => [row.partition, BigInt(row.committed_offset)]));
 }
+
+export interface SinkProgress {
+  committedOffset: bigint;
+  /** Seconds since this partition's watermark last moved, by PostgreSQL's clock. */
+  idleSeconds: number;
+}
+
+/**
+ * The watermarks with their age, for the ingestion overview's sink lag (FR-UI-06). The age is
+ * computed by PostgreSQL, against the same clock that wrote updated_at.
+ */
+export async function readSinkProgress(tx: Tx, topic: string): Promise<Map<number, SinkProgress>> {
+  const { rows } = await tx.query<{
+    partition: number;
+    committed_offset: string;
+    idle_seconds: string;
+  }>(
+    `SELECT partition, committed_offset,
+            round(extract(epoch FROM now() - updated_at), 1)::text AS idle_seconds
+       FROM sink_watermarks WHERE topic = $1`,
+    [topic],
+  );
+  return new Map(
+    rows.map((row) => [
+      row.partition,
+      {
+        committedOffset: BigInt(row.committed_offset),
+        idleSeconds: Math.max(0, Number(row.idle_seconds)),
+      },
+    ]),
+  );
+}

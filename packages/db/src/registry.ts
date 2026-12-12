@@ -92,3 +92,22 @@ export async function findRegistryEntry(
     lastDuplicateAt: row.last_duplicate_at,
   };
 }
+
+/**
+ * FR-UI-06: the tenant's stored events that were received again, deduplicated, with their latest
+ * duplicate in [from, to). Each event counts once however often it was retried: the registry keeps
+ * only the latest duplicate's time. Served by event_registry_duplicates (migration 0019).
+ */
+export async function countRetriedEvents(
+  tx: Tx,
+  tenantId: string,
+  from: Date,
+  to: Date,
+): Promise<bigint> {
+  const { rows } = await tx.query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM event_registry
+      WHERE tenant_id = $1 AND last_duplicate_at >= $2 AND last_duplicate_at < $3`,
+    [tenantId, from, to],
+  );
+  return BigInt(rows[0]?.n ?? '0');
+}

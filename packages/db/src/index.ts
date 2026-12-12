@@ -32,9 +32,10 @@ export {
 export type { ApiKeyRow, ApiKeyScopeName } from './api-keys.ts';
 export { migrate, MigrationChangedError } from './migrate.ts';
 export type { MigrateOptions, MigrateResult } from './migrate.ts';
-export { findRegistryEntry, registerEvents, txnKey } from './registry.ts';
+export { countRetriedEvents, findRegistryEntry, registerEvents, txnKey } from './registry.ts';
 export type { RegistryEntry, RegistryOutcome, RegistryRecord } from './registry.ts';
-export { advanceWatermark, readWatermarks } from './watermarks.ts';
+export { advanceWatermark, readSinkProgress, readWatermarks } from './watermarks.ts';
+export type { SinkProgress } from './watermarks.ts';
 export {
   archiveBlockers,
   eraseCustomer,
