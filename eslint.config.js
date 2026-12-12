@@ -41,6 +41,13 @@ export default defineConfig(
     extends: [reactHooks.configs.flat['recommended-latest']],
     languageOptions: { globals: { ...globals.browser } },
   },
+  {
+    // k6 scripts run in k6's own JavaScript runtime, not Node: these are its globals.
+    files: ['loadtest/k6/**/*.js'],
+    languageOptions: {
+      globals: { open: 'readonly', __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' },
+    },
+  },
   boundaryConfigs,
   moneyConfigs,
 );

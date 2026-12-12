@@ -1,0 +1,17 @@
+{
+  "name": "@meterline/loadtest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Load tests (tech spec \u00a76.4): k6 scenarios, their fixture and the benchmarks.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@meterline/clickhouse": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

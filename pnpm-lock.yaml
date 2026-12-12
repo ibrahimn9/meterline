@@ -444,6 +444,19 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  loadtest:
+    dependencies:
+      '@meterline/clickhouse':
+        specifier: workspace:*
+        version: link:../packages/clickhouse
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   packages/clickhouse:
     dependencies:
       '@clickhouse/client':
