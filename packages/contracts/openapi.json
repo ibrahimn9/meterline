@@ -27,6 +27,9 @@
       "name": "Dashboard"
     },
     {
+      "name": "API keys"
+    },
+    {
       "name": "Health"
     }
   ],
@@ -14728,6 +14731,1341 @@
                       "title": "The webhook endpoint is disabled",
                       "status": 409,
                       "code": "endpoint_disabled",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/idempotency_key_reused",
+                      "title": "Idempotency-Key was already used for a different request",
+                      "status": 422,
+                      "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/api-keys": {
+      "post": {
+        "operationId": "createApiKey",
+        "summary": "Create an API key; the full key is in this response only",
+        "tags": ["API keys"],
+        "description": "Requirements: FR-TEN-03, FR-TEN-04, NFR-SEC-02.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Kept 24 h; the same key with another body is 422 idempotency_key_reused.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": ["ingest", "admin"]
+                  }
+                },
+                "required": ["name", "scope"],
+                "additionalProperties": false
+              },
+              "example": {
+                "name": "Production ingest",
+                "scope": "ingest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Store `key` now: only its SHA-256 is kept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "api_key"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": ["ingest", "admin"]
+                    },
+                    "display_prefix": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["active", "expiring", "expired", "revoked"]
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revoked_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_used_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^ml_(ingest|admin)_[A-Za-z0-9]{43}$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "name",
+                    "scope",
+                    "display_prefix",
+                    "status",
+                    "expires_at",
+                    "revoked_at",
+                    "last_used_at",
+                    "created_at",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "0193b2c4-0000-7000-8000-0000000000b1",
+                  "object": "api_key",
+                  "name": "Production ingest",
+                  "scope": "ingest",
+                  "display_prefix": "ml_ingest_9fK2",
+                  "status": "active",
+                  "expires_at": null,
+                  "revoked_at": null,
+                  "last_used_at": null,
+                  "created_at": "2026-12-12T14:03:00.000Z",
+                  "key": "ml_ingest_9fK2xQ7pLm3vR8sT1uW4yZ6aB0cD2eF5gH7jK9mN1pQ"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/idempotency_key_reused",
+                      "title": "Idempotency-Key was already used for a different request",
+                      "status": 422,
+                      "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listApiKeys",
+        "summary": "API keys of the tenant, newest first, revoked ones included",
+        "tags": ["API keys"],
+        "description": "Requirements: FR-TEN-03.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Keys without their secret part.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "object": {
+                            "type": "string",
+                            "const": "api_key"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": ["ingest", "admin"]
+                          },
+                          "display_prefix": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["active", "expiring", "expired", "revoked"]
+                          },
+                          "expires_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "revoked_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_used_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "object",
+                          "name",
+                          "scope",
+                          "display_prefix",
+                          "status",
+                          "expires_at",
+                          "revoked_at",
+                          "last_used_at",
+                          "created_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "null"
+                    }
+                  },
+                  "required": ["data", "next_cursor"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "0193b2c4-0000-7000-8000-0000000000b1",
+                      "object": "api_key",
+                      "name": "Production ingest",
+                      "scope": "ingest",
+                      "display_prefix": "ml_ingest_9fK2",
+                      "status": "active",
+                      "expires_at": null,
+                      "revoked_at": null,
+                      "last_used_at": "2026-12-12T14:02:58.000Z",
+                      "created_at": "2026-11-03T09:12:00.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/api-keys/{id}/revoke": {
+      "post": {
+        "operationId": "revokeApiKey",
+        "summary": "Revoke a key: refused everywhere within 10 seconds",
+        "tags": ["API keys"],
+        "description": "Requirements: FR-TEN-03.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The API key id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "example": "0193b2c4-0000-7000-8000-0000000000b1"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Kept 24 h; the same key with another body is 422 idempotency_key_reused.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revoked key. Revoking twice is a no-op.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "api_key"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": ["ingest", "admin"]
+                    },
+                    "display_prefix": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["active", "expiring", "expired", "revoked"]
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revoked_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_used_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "name",
+                    "scope",
+                    "display_prefix",
+                    "status",
+                    "expires_at",
+                    "revoked_at",
+                    "last_used_at",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "0193b2c4-0000-7000-8000-0000000000b1",
+                  "object": "api_key",
+                  "name": "Production ingest",
+                  "scope": "ingest",
+                  "display_prefix": "ml_ingest_9fK2",
+                  "status": "revoked",
+                  "expires_at": null,
+                  "revoked_at": "2026-12-12T14:03:00.000Z",
+                  "last_used_at": "2026-12-12T14:02:58.000Z",
+                  "created_at": "2026-11-03T09:12:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/idempotency_key_reused",
+                      "title": "Idempotency-Key was already used for a different request",
+                      "status": 422,
+                      "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/api-keys/{id}/rotate": {
+      "post": {
+        "operationId": "rotateApiKey",
+        "summary": "Replace a key; the old one keeps working for the overlap",
+        "tags": ["API keys"],
+        "description": "Requirements: FR-TEN-05.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The API key id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "example": "0193b2c4-0000-7000-8000-0000000000b1"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Kept 24 h; the same key with another body is 422 idempotency_key_reused.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "overlap_hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168
+                  }
+                },
+                "required": ["overlap_hours"],
+                "additionalProperties": false
+              },
+              "example": {
+                "overlap_hours": 24
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new key (full key shown once) and the old one with its expiry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "object": {
+                          "type": "string",
+                          "const": "api_key"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["ingest", "admin"]
+                        },
+                        "display_prefix": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["active", "expiring", "expired", "revoked"]
+                        },
+                        "expires_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "revoked_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "last_used_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^ml_(ingest|admin)_[A-Za-z0-9]{43}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "object",
+                        "name",
+                        "scope",
+                        "display_prefix",
+                        "status",
+                        "expires_at",
+                        "revoked_at",
+                        "last_used_at",
+                        "created_at",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "previous": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "object": {
+                          "type": "string",
+                          "const": "api_key"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["ingest", "admin"]
+                        },
+                        "display_prefix": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["active", "expiring", "expired", "revoked"]
+                        },
+                        "expires_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "revoked_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "last_used_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "object",
+                        "name",
+                        "scope",
+                        "display_prefix",
+                        "status",
+                        "expires_at",
+                        "revoked_at",
+                        "last_used_at",
+                        "created_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["key", "previous"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "key": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000b2",
+                    "object": "api_key",
+                    "name": "Production ingest",
+                    "scope": "ingest",
+                    "display_prefix": "ml_ingest_9fK2",
+                    "status": "active",
+                    "expires_at": null,
+                    "revoked_at": null,
+                    "last_used_at": null,
+                    "created_at": "2026-12-12T14:03:00.000Z",
+                    "key": "ml_ingest_9fK2xQ7pLm3vR8sT1uW4yZ6aB0cD2eF5gH7jK9mN1pQ"
+                  },
+                  "previous": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000b1",
+                    "object": "api_key",
+                    "name": "Production ingest",
+                    "scope": "ingest",
+                    "display_prefix": "ml_ingest_9fK2",
+                    "status": "expiring",
+                    "expires_at": "2026-12-13T14:03:00.000Z",
+                    "revoked_at": null,
+                    "last_used_at": "2026-12-12T14:02:58.000Z",
+                    "created_at": "2026-11-03T09:12:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem: `api_key_revoked`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "api_key_revoked": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/api_key_revoked",
+                      "title": "The API key is revoked or expired",
+                      "status": 409,
+                      "code": "api_key_revoked",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
                       "request_id": "req_7c1e2b9d"
                     }
                   }

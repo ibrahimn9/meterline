@@ -30,3 +30,4 @@ export {
   loginThrottleKey,
 } from './login-throttle.ts';
 export type { LoginThrottle } from './login-throttle.ts';
+export { createKeyUsageRecorder, KEY_USAGE_INTERVAL_SECONDS } from './key-usage.ts';

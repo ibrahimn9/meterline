@@ -1,5 +1,5 @@
 /** Builds the ingest from its connections; shared by main.ts and the end-to-end tests. */
-import { loadCustomerAcceptance, loadTenantLimits } from '@meterline/db';
+import { loadCustomerAcceptance, loadTenantLimits, markApiKeyUsed } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
@@ -9,6 +9,7 @@ import {
   createApiKeyCache,
   createCustomerCache,
   createKeyAuthenticator,
+  createKeyUsageRecorder,
   createRateLimiter,
 } from '@meterline/redis';
 import type { Redis } from '@meterline/redis';
@@ -47,6 +48,15 @@ export function wireIngest(parts: IngestParts): WiredIngest {
     resolve: (hash) => db.resolveApiKey(hash),
     clock,
     onCacheError: warn('api key cache unavailable; using PostgreSQL'),
+    // Not awaited: marking a key used never delays or fails an event (LLD 1 §3.1).
+    onUsed: createKeyUsageRecorder({
+      redis,
+      write: (key) =>
+        db.withTenantTx(key.tenantId, (tx) =>
+          markApiKeyUsed(tx, key.tenantId, key.keyId, new Date(clock.nowMs())),
+        ),
+      onError: warn('could not record api key use'),
+    }),
   });
   const ingest = createIngest({
     limits: createTenantLimits({

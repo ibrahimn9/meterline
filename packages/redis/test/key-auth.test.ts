@@ -133,3 +133,23 @@ describe('createKeyAuthenticator (LLD 3 §2.1, LLD 6 §1)', () => {
     expect(cacheErrors).toHaveLength(2);
   });
 });
+
+describe('onUsed (last_used_at, LLD 1 §3.1)', () => {
+  it('is told about accepted keys only', async () => {
+    const used: unknown[] = [];
+    const make = (record: ResolvedApiKey | null) =>
+      createKeyAuthenticator({
+        scope: 'ingest',
+        cache: fakeApiKeyCache(),
+        resolve: () => Promise.resolve(record),
+        clock: { nowMs: () => NOW },
+        onCacheError: () => undefined,
+        onUsed: (key) => used.push(key),
+      });
+    await make(apiKeyRecord()).authenticate(`Bearer ${TOKEN}`);
+    await make(apiKeyRecord({ revokedAt: new Date(NOW) })).authenticate(`Bearer ${TOKEN}`);
+    await make(apiKeyRecord({ scope: 'admin' })).authenticate(`Bearer ${TOKEN}`);
+    await make(null).authenticate(`Bearer ${TOKEN}`);
+    expect(used).toEqual([{ tenantId: TENANT, keyId: KEY_ID }]);
+  });
+});

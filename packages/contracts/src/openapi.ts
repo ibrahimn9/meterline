@@ -11,12 +11,16 @@ import { customerExternalIdSchema, metricCodeSchema, transactionIdSchema } from 
 import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from './catalog.ts';
 import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
+import { createApiKeySchema, rotateApiKeySchema } from './api-keys.ts';
 import { loginSchema, signupSchema } from './auth.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
+  apiKeyListResponse,
+  apiKeyResponse,
+  createdApiKeyResponse,
   createdWebhookEndpointResponse,
   creditNoteResponse,
   deletedResponse,
@@ -40,6 +44,7 @@ import {
   planResponse,
   pricingPreviewResponse,
   problemResponse,
+  rotatedApiKeyResponse,
   rotatedSecretResponse,
   sessionResponse,
   stripeWebhookResponse,
@@ -167,6 +172,27 @@ const USAGE_PARAMS: readonly Parameter[] = [
 ];
 
 const T = '2026-12-12T14:03:00.000Z';
+const API_KEY_EXAMPLE = {
+  id: '0193b2c4-0000-7000-8000-0000000000b1',
+  object: 'api_key',
+  name: 'Production ingest',
+  scope: 'ingest',
+  display_prefix: 'ml_ingest_9fK2',
+  status: 'active',
+  expires_at: null,
+  revoked_at: null,
+  last_used_at: '2026-12-12T14:02:58.000Z',
+  created_at: '2026-11-03T09:12:00.000Z',
+};
+const FULL_KEY = 'ml_ingest_9fK2xQ7pLm3vR8sT1uW4yZ6aB0cD2eF5gH7jK9mN1pQ';
+const KEY_PARAM: Parameter = {
+  name: 'id',
+  in: 'path',
+  description: 'The API key id.',
+  required: true,
+  schema: z.uuid(),
+  example: '0193b2c4-0000-7000-8000-0000000000b1',
+};
 const SESSION_EXAMPLE = {
   user: { id: '0193b2c4-0000-7000-8000-0000000000a1', email: 'karim@acme.example' },
   tenant: {
@@ -1839,6 +1865,107 @@ export const OPERATIONS: readonly Operation[] = [
   },
   {
     method: 'post',
+    path: '/v1/api-keys',
+    operationId: 'createApiKey',
+    summary: 'Create an API key; the full key is in this response only',
+    tag: 'API keys',
+    scope: 'session',
+    requirements: ['FR-TEN-03', 'FR-TEN-04', 'NFR-SEC-02'],
+    service: 'api',
+    idempotent: true,
+    body: {
+      schema: createApiKeySchema,
+      example: { name: 'Production ingest', scope: 'ingest' },
+    },
+    responses: {
+      201: {
+        description: 'Store `key` now: only its SHA-256 is kept.',
+        schema: createdApiKeyResponse,
+        example: { ...API_KEY_EXAMPLE, last_used_at: null, created_at: T, key: FULL_KEY },
+      },
+    },
+    problems: ['invalid_request', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/api-keys',
+    operationId: 'listApiKeys',
+    summary: 'API keys of the tenant, newest first, revoked ones included',
+    tag: 'API keys',
+    scope: 'session',
+    requirements: ['FR-TEN-03'],
+    service: 'api',
+    responses: {
+      200: {
+        description: 'Keys without their secret part.',
+        schema: apiKeyListResponse,
+        example: { data: [API_KEY_EXAMPLE], next_cursor: null },
+      },
+    },
+    problems: [],
+  },
+  {
+    method: 'post',
+    path: '/v1/api-keys/{id}/revoke',
+    operationId: 'revokeApiKey',
+    summary: 'Revoke a key: refused everywhere within 10 seconds',
+    tag: 'API keys',
+    scope: 'session',
+    requirements: ['FR-TEN-03'],
+    service: 'api',
+    idempotent: true,
+    parameters: [KEY_PARAM],
+    responses: {
+      200: {
+        description: 'The revoked key. Revoking twice is a no-op.',
+        schema: apiKeyResponse,
+        example: { ...API_KEY_EXAMPLE, status: 'revoked', revoked_at: T },
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'idempotency_key_reused'],
+  },
+  {
+    method: 'post',
+    path: '/v1/api-keys/{id}/rotate',
+    operationId: 'rotateApiKey',
+    summary: 'Replace a key; the old one keeps working for the overlap',
+    tag: 'API keys',
+    scope: 'session',
+    requirements: ['FR-TEN-05'],
+    service: 'api',
+    idempotent: true,
+    parameters: [KEY_PARAM],
+    body: { schema: rotateApiKeySchema, example: { overlap_hours: 24 } },
+    responses: {
+      201: {
+        description: 'The new key (full key shown once) and the old one with its expiry.',
+        schema: rotatedApiKeyResponse,
+        example: {
+          key: {
+            ...API_KEY_EXAMPLE,
+            id: '0193b2c4-0000-7000-8000-0000000000b2',
+            last_used_at: null,
+            created_at: T,
+            key: FULL_KEY,
+          },
+          previous: {
+            ...API_KEY_EXAMPLE,
+            status: 'expiring',
+            expires_at: '2026-12-13T14:03:00.000Z',
+          },
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'api_key_revoked',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
     path: '/v1/auth/signup',
     operationId: 'signup',
     summary: 'Create a tenant and its first admin, and sign in',
@@ -2176,6 +2303,7 @@ export function buildOpenApi(): JsonSchema {
       { name: 'Catalog' },
       { name: 'Webhooks' },
       { name: 'Dashboard' },
+      { name: 'API keys' },
       { name: 'Health' },
     ],
     paths,

@@ -1,7 +1,7 @@
 /** Builds the api from its connections; shared by main.ts and the integration tests. */
 import { findEvent, findRejections } from '@meterline/clickhouse';
 import type { ClickHouseClient } from '@meterline/clickhouse';
-import { findRegistryEntry, readWatermarks } from '@meterline/db';
+import { findRegistryEntry, markApiKeyUsed, readWatermarks } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
@@ -15,10 +15,12 @@ import {
   createCustomerCache,
   createEstimateCache,
   createKeyAuthenticator,
+  createKeyUsageRecorder,
   createLoginThrottle,
   createRateLimiter,
 } from '@meterline/redis';
 import type {
+  ApiKeyCache,
   CustomerCache,
   EstimateCache,
   KeyAuthenticator,
@@ -68,6 +70,8 @@ export interface WiredApi {
   /** Per client address on the public auth routes (NFR-SEC-08). */
   authLimiter: RateLimiter;
   loginThrottle: LoginThrottle;
+  /** Revocation evicts here and announces it to every instance (LLD 3 §2.1). */
+  apiKeyCache: ApiKeyCache;
   db: Db;
   clickhouse: ClickHouseClient;
   clock: Clock;
@@ -93,15 +97,26 @@ export interface WiredApi {
 
 export function wireApi(parts: ApiParts): WiredApi {
   const { db, clickhouse, redis, offsets, logger, clock } = parts;
+  const apiKeyCache = createApiKeyCache(redis);
   const eventsTopic = parts.eventsTopic ?? TOPICS.eventsRaw;
   const authenticator = createKeyAuthenticator({
     scope: 'admin',
-    cache: createApiKeyCache(redis),
+    cache: apiKeyCache,
     resolve: (hash) => db.resolveApiKey(hash),
     clock,
     onCacheError: (error) => {
       logger.warn({ err: error }, 'api key cache unavailable; using PostgreSQL');
     },
+    onUsed: createKeyUsageRecorder({
+      redis,
+      write: (key) =>
+        db.withTenantTx(key.tenantId, (tx) =>
+          markApiKeyUsed(tx, key.tenantId, key.keyId, new Date(clock.nowMs())),
+        ),
+      onError: (error) => {
+        logger.warn({ err: error }, 'could not record api key use');
+      },
+    }),
   });
   const events = createEventLookup({
     findRegistryEntry: (tenantId, txn) =>
@@ -134,6 +149,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     limiter,
     authLimiter,
     loginThrottle: createLoginThrottle(redis),
+    apiKeyCache,
     db,
     clickhouse,
     clock,

@@ -5,6 +5,7 @@ import { inject } from 'vitest';
 
 import {
   connectRedis,
+  createKeyUsageRecorder,
   createLoginThrottle,
   LOGIN_WINDOW_SECONDS,
   loginThrottleKey,
@@ -34,5 +35,28 @@ describe('login throttle (NFR-SEC-08)', () => {
     expect(loginThrottleKey(email)).not.toContain('acme');
     await throttle.clear(email);
     expect(await throttle.failures(email)).toBe(0);
+  });
+});
+
+describe('key usage recorder (LLD 1 §3.1)', () => {
+  it('writes the first use of a key in a minute only, and reports failures', async () => {
+    const writes: string[] = [];
+    const errors: unknown[] = [];
+    const record = createKeyUsageRecorder({
+      redis,
+      write: (key) => {
+        writes.push(key.keyId);
+        return key.keyId === 'bad' ? Promise.reject(new Error('db down')) : Promise.resolve();
+      },
+      onError: (error) => errors.push(error),
+    });
+    const keyId = randomUUID();
+    for (let i = 0; i < 3; i += 1) record({ tenantId: 't', keyId });
+    record({ tenantId: 't', keyId: 'bad' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(writes.filter((id) => id === keyId)).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+    expect(await redis.ttl(`aku:${keyId}`)).toBeGreaterThan(55);
+    await redis.del(['aku:bad']);
   });
 });

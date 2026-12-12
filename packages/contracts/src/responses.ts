@@ -437,6 +437,36 @@ export const upcomingInvoiceResponse = z.object({
   lines: z.array(invoiceLineResponse.omit({ id: true })),
 });
 
+/** FR-TEN-03: never the key itself, except once in the creating response. */
+export const apiKeyResponse = z.object({
+  id: uuid,
+  object: z.literal('api_key'),
+  name: z.string(),
+  scope: z.enum(['ingest', 'admin']),
+  /** `ml_ingest_7Hq2`: enough to recognise a key, never enough to use it. */
+  display_prefix: z.string(),
+  status: z.enum(['active', 'expiring', 'expired', 'revoked']),
+  expires_at: iso.nullable(),
+  revoked_at: iso.nullable(),
+  last_used_at: iso.nullable(),
+  created_at: iso,
+});
+
+export const createdApiKeyResponse = apiKeyResponse.extend({
+  /** Shown once; only its SHA-256 is stored (NFR-SEC-02). */
+  key: z.string().regex(/^ml_(ingest|admin)_[A-Za-z0-9]{43}$/),
+});
+
+export const apiKeyListResponse = z.object({
+  data: z.array(apiKeyResponse),
+  next_cursor: z.null(),
+});
+
+export const rotatedApiKeyResponse = z.object({
+  key: createdApiKeyResponse,
+  previous: apiKeyResponse,
+});
+
 /** ADR-024: who is signed in, for the dashboard; the CSRF token goes with every write. */
 export const sessionResponse = z.object({
   user: z.object({ id: uuid, email: z.string() }),

@@ -33,6 +33,8 @@ export interface KeyAuthenticatorDeps {
   clock: { nowMs(): number };
   /** Redis errors are not fatal: PostgreSQL still answers. */
   onCacheError: (error: unknown) => void;
+  /** Told about every accepted key, without waiting (last_used_at, see key-usage.ts). */
+  onUsed?: (key: AuthenticatedKey) => void;
 }
 
 /** Longer than any key we issue (`ml_ingest_` + 43 base62 characters); refuse before hashing. */
@@ -82,7 +84,9 @@ export function createKeyAuthenticator(deps: KeyAuthenticatorDeps) {
       }
       // LLD 3 §2 ("scope≠ingest") and LLD 6 §1 (ingest keys call only POST /v1/events*).
       if (key.scope !== deps.scope) return { ok: false, code: 'insufficient_scope' };
-      return { ok: true, key: { tenantId: key.tenantId, keyId: key.keyId } };
+      const accepted = { tenantId: key.tenantId, keyId: key.keyId };
+      deps.onUsed?.(accepted);
+      return { ok: true, key: accepted };
     },
   };
 }

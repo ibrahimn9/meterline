@@ -11,6 +11,7 @@ import { transactionIdSchema } from '@meterline/contracts';
 import type { Logger } from '@meterline/observability';
 
 import { AuthController } from './auth/auth.ts';
+import { ApiKeysController } from './keys/api-keys.ts';
 import { renderLookup } from './events/event-lookup.ts';
 import { MetricsController } from './catalog/metrics.ts';
 import { PlansController } from './catalog/plans.ts';
@@ -122,6 +123,7 @@ export const API_CONTROLLERS = [
   WebhookDeliveriesController,
   StripeWebhookController,
   AuthController,
+  ApiKeysController,
   HealthController,
 ];
 

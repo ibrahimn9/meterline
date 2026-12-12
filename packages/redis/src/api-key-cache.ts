@@ -30,8 +30,8 @@ export interface ApiKeyCache {
   /**
    * Deletes the entry and announces it. Call after the revocation has committed. An ingest
    * instance that read the key from PostgreSQL just before that commit can still store it
-   * afterwards; TODO(M6): the session-only revoke endpoint (LLD 6 §2) deletes again a few
-   * seconds later to close that window (FR-TEN-03: effective in under 10 s).
+   * afterwards, so the revoke endpoint (apps/api keys) deletes again a few seconds later
+   * (FR-TEN-03: effective in under 10 s).
    */
   revoke(keyHashHex: string): Promise<void>;
 }

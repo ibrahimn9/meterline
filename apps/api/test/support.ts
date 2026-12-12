@@ -50,6 +50,17 @@ export const PUBLIC_APP_URL = 'https://app.meterline.example';
 /** STRIPE_WEBHOOK_SECRET of the test api: tests sign Stripe events with it. */
 export const STRIPE_WEBHOOK_SECRET = 'whsec_test_meterline_api';
 
+/** A dashboard user signed in through POST /v1/auth/signup (ADR-024). */
+export interface SignedIn {
+  tenantId: string;
+  userId: string;
+  /** `ml_session=…`, for the Cookie header. */
+  cookie: string;
+  csrf: string;
+  /** Headers of a session request; `write` adds the CSRF token. */
+  headers(write?: boolean): Record<string, string>;
+}
+
 export interface Tenant extends SeededTenant {
   /** An admin key of this tenant (LLD 6 §1). */
   adminKey: string;
@@ -65,6 +76,8 @@ export interface ApiHarness {
   topic: string;
   /** The in-memory Stripe the api talks to (ADR-023). */
   stripe: FakeStripe;
+  /** Signs up a new tenant through the API and returns its session. */
+  signup(company?: string): Promise<SignedIn>;
   /** A seeded tenant with an admin key; `prefix` must be unique per harness. */
   tenant(prefix: string): Promise<Tenant>;
   addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void>;
@@ -179,6 +192,39 @@ export async function startApi(): Promise<ApiHarness> {
       stripe,
       addKey,
       secretBox: createSecretBox(MASTER_KEY),
+      async signup(company = 'Signed Up Ltd') {
+        const res = await adapter.inject({
+          method: 'POST',
+          url: '/v1/auth/signup',
+          payload: JSON.stringify({
+            company_name: company,
+            email: `${randomUUID()}@signup.example`,
+            password: 'correct horse battery staple',
+          }),
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': `192.0.2.${String(Math.floor(Math.random() * 250))}`,
+          },
+        });
+        if (res.statusCode !== 201) throw new Error(`signup failed: ${res.body}`);
+        const body = res.json<{
+          tenant: { id: string };
+          user: { id: string };
+          csrf_token: string;
+        }>();
+        const setCookie = res.headers['set-cookie'];
+        const cookie = (Array.isArray(setCookie) ? setCookie[0] : setCookie)?.split(';')[0] ?? '';
+        return {
+          tenantId: body.tenant.id,
+          userId: body.user.id,
+          cookie,
+          csrf: body.csrf_token,
+          headers: (write = false) => ({
+            cookie,
+            ...(write ? { 'x-csrf-token': body.csrf_token } : {}),
+          }),
+        };
+      },
       async tenant(prefix) {
         const seeded = await seedTenant(t.admin, prefix);
         // Unique per run: the key cache in the shared Redis outlives the test database.

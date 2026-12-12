@@ -21,6 +21,15 @@ export {
   uuidv7,
 } from './auth.ts';
 export type { AdminUser, NewTenant, TenantProfile } from './auth.ts';
+export {
+  expireApiKey,
+  getApiKey,
+  insertApiKey,
+  listApiKeys,
+  markApiKeyUsed,
+  revokeApiKey,
+} from './api-keys.ts';
+export type { ApiKeyRow, ApiKeyScopeName } from './api-keys.ts';
 export { migrate, MigrationChangedError } from './migrate.ts';
 export type { MigrateOptions, MigrateResult } from './migrate.ts';
 export { findRegistryEntry, registerEvents, txnKey } from './registry.ts';
