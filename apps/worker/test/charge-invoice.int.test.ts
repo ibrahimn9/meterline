@@ -4,13 +4,12 @@ import type { PaymentIntentView } from '@meterline/stripe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { applyPaymentIntent, chargeInvoice } from '../src/payments.ts';
-import { createHarness, seedBilling } from './support.ts';
+import { createHarness, finalizedInvoice, giveCard, seedBilling } from './support.ts';
 import type { Billing, Harness } from './support.ts';
 
 let h: Harness;
 let acme: Billing;
 let globex: Billing;
-let periods = 0;
 const NOW = '2026-12-12T10:00:00.000Z';
 const DAY = 86_400_000;
 
@@ -29,54 +28,9 @@ afterAll(async () => {
   await h.close();
 });
 
-/** A finalized invoice of `billing` for the next unused month, total `cents`. */
-async function invoice(billing: Billing, cents: number, creditedCents = 0): Promise<string> {
-  periods += 1;
-  const start = new Date(Date.UTC(2020, periods, 1)).toISOString();
-  const { rows } = await h.t.admin.query<{ id: string }>(
-    `INSERT INTO invoices (tenant_id, customer_id, subscription_id, number, period_start,
-                           period_end, subtotal_cents, total_cents, plan_version_id)
-     SELECT $1, $2, $3, $4, $5::timestamptz, $5::timestamptz + interval '1 month', $6, $6,
-            plan_version_id
-       FROM subscriptions WHERE id = $3
-     RETURNING id`,
-    [
-      billing.tenantId,
-      billing.customerId,
-      billing.subscriptionId,
-      `T-${String(periods).padStart(6, '0')}`,
-      start,
-      cents,
-    ],
-  );
-  const id = rows[0]?.id ?? '';
-  await h.t.admin.query(
-    `INSERT INTO invoice_lines (tenant_id, invoice_id, position, kind, description, charge_id,
-                                quantity, amount_exact, amount_cents)
-     VALUES ($1, $2, 1, 'usage', 'Tokens', $3, '1', $4::numeric / 100, $4)`,
-    [billing.tenantId, id, billing.chargeId, cents],
-  );
-  await h.t.admin.query(
-    `UPDATE invoices SET status = 'finalized', finalized_at = now(), credited_cents = $2
-      WHERE id = $1`,
-    [id, creditedCents],
-  );
-  return id;
-}
-
-/** Gives the customer a Stripe customer and `card` as its default payment method. */
-async function useCard(billing: Billing, card: string | null): Promise<void> {
-  const { id } = await h.stripe.createCustomer({
-    name: null,
-    email: null,
-    metadata: { meterline_customer_id: billing.customerId, tenant_id: billing.tenantId },
-    idempotencyKey: `ml-cus-${billing.customerId}`,
-  });
-  await h.t.admin.query(
-    `UPDATE customers SET stripe_customer_id = $2, default_payment_method = $3 WHERE id = $1`,
-    [billing.customerId, id, card],
-  );
-}
+const invoice = (billing: Billing, cents: number, creditedCents = 0) =>
+  finalizedInvoice(h, billing, cents, creditedCents);
+const useCard = (billing: Billing, card: string | null) => giveCard(h, billing, card);
 
 const statusOf = async (invoiceId: string) => {
   const { rows } = await h.t.admin.query<{ status: string; paid_at: Date | null }>(

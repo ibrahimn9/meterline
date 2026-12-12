@@ -198,6 +198,62 @@ export async function seedBilling(
   return { tenantId, customerId, subscriptionId, chargeId };
 }
 
+let periods = 0;
+
+/** A finalized invoice of `billing` for the next unused month since 2020-02, total `cents`. */
+export async function finalizedInvoice(
+  h: Harness,
+  billing: Billing,
+  cents: number,
+  creditedCents = 0,
+): Promise<string> {
+  periods += 1;
+  const start = new Date(Date.UTC(2020, periods, 1)).toISOString();
+  const { rows } = await h.t.admin.query<{ id: string }>(
+    `INSERT INTO invoices (tenant_id, customer_id, subscription_id, number, period_start,
+                           period_end, subtotal_cents, total_cents, plan_version_id)
+     SELECT $1, $2, $3, $4, $5::timestamptz, $5::timestamptz + interval '1 month', $6, $6,
+            plan_version_id
+       FROM subscriptions WHERE id = $3
+     RETURNING id`,
+    [
+      billing.tenantId,
+      billing.customerId,
+      billing.subscriptionId,
+      `T-${String(periods).padStart(6, '0')}`,
+      start,
+      cents,
+    ],
+  );
+  const id = rows[0]?.id ?? '';
+  await h.t.admin.query(
+    `INSERT INTO invoice_lines (tenant_id, invoice_id, position, kind, description, charge_id,
+                                quantity, amount_exact, amount_cents)
+     VALUES ($1, $2, 1, 'usage', 'Tokens', $3, '1', $4::numeric / 100, $4)`,
+    [billing.tenantId, id, billing.chargeId, cents],
+  );
+  await h.t.admin.query(
+    `UPDATE invoices SET status = 'finalized', finalized_at = now(), credited_cents = $2
+      WHERE id = $1`,
+    [id, creditedCents],
+  );
+  return id;
+}
+
+/** Gives the customer a Stripe customer and `card` as its default payment method. */
+export async function giveCard(h: Harness, billing: Billing, card: string | null): Promise<void> {
+  const { id } = await h.stripe.createCustomer({
+    name: null,
+    email: null,
+    metadata: { meterline_customer_id: billing.customerId, tenant_id: billing.tenantId },
+    idempotencyKey: `ml-cus-${billing.customerId}`,
+  });
+  await h.t.admin.query(
+    `UPDATE customers SET stripe_customer_id = $2, default_payment_method = $3 WHERE id = $1`,
+    [billing.customerId, id, card],
+  );
+}
+
 /** Usage events straight into ClickHouse, as the sink stores them. */
 export async function usage(
   client: ClickHouseClient,

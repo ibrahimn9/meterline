@@ -26,14 +26,20 @@ import { deliverPayloadSchema, deliverWebhook } from './deliver-webhook.ts';
 import type { WebhookDeps } from './deliver-webhook.ts';
 import { chargeInvoice, chargePayloadSchema } from './payments.ts';
 import type { PaymentDeps } from './payments.ts';
+import { processPayloadSchema, processStripeEvent, reconcilePayments } from './stripe-events.ts';
 import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
 import type { StripeDeps } from './sync-customer.ts';
 
-/** LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly. */
+/**
+ * LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly; failing webhook
+ * endpoints are checked hourly; Stripe payments are reconciled daily.
+ */
 export const CRONTAB = [
   '*/5 * * * * schedule_period_closes ?max=1',
   '17 * * * * prune_idempotency_keys ?max=1',
   '23 * * * * disable_failing_endpoints ?max=1',
+  // LLD 5 §A.5: daily at 03:00 UTC.
+  '0 3 * * * reconcile_payments ?max=3',
 ].join('\n');
 
 /** LLD 4 §10: ClickHouse outages retry with backoff for days. */
@@ -205,9 +211,33 @@ export function chargeInvoiceTask(deps: TaskDeps): Task {
   };
 }
 
+/** LLD 5 §A.4. Stripe outages and database errors throw, and graphile-worker retries. */
+export function processStripeEventTask(deps: TaskDeps): Task {
+  return async (raw) => {
+    const parsed = processPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      deps.logger.error({ alert: 'invalid_job_payload', task: 'process_stripe_event' }, 'dropped');
+      return;
+    }
+    const outcome = await processStripeEvent(deps, parsed.data);
+    if (outcome.kind === 'unprocessable') {
+      deps.logger.error(
+        { ...parsed.data, error: outcome.error, alert: 'stripe_event_unprocessable' },
+        'stripe event closed without effect',
+      );
+    } else if (outcome.kind === 'payment' && outcome.result.kind === 'paid_after_void') {
+      // A voided invoice was collected: the tenant refunds it in Stripe (no refunds in v1).
+      deps.logger.error({ ...parsed.data, alert: 'paid_after_void' }, 'voided invoice paid');
+    } else {
+      deps.logger.info({ ...parsed.data, outcome }, 'stripe event processed');
+    }
+  };
+}
+
 export function createTaskList(deps: TaskDeps): TaskList {
   return {
     charge_invoice: chargeInvoiceTask(deps),
+    process_stripe_event: processStripeEventTask(deps),
     close_period: closePeriodTask(deps),
     deliver_webhook: deliverWebhookTask(deps),
     sync_stripe_customer: syncStripeCustomerTask(deps),
@@ -224,6 +254,17 @@ export function createTaskList(deps: TaskDeps): TaskList {
       if (result.activated > 0 || result.queued > 0) {
         deps.logger.info(result, 'period closes scheduled');
       }
+    },
+    reconcile_payments: async () => {
+      const report = await reconcilePayments(deps);
+      for (const repair of report.repaired) {
+        // A missed webhook: repaired, but someone should know (LLD 5 §A.5).
+        deps.logger.warn({ ...repair, alert: 'payment_repaired' }, 'payment state repaired');
+      }
+      deps.logger.info(
+        { seen: report.seen, repaired: report.repaired.length },
+        'payments reconciled',
+      );
     },
     prune_idempotency_keys: async () => {
       const before = new Date(deps.clock.nowMs() - IDEMPOTENCY_WINDOW_HOURS * 3_600_000);
