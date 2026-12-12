@@ -2,14 +2,14 @@
  * JSON with exact integers: amounts in cents are bigints (ADR-004) and are written as JSON
  * integers with every digit, never through a JavaScript number.
  */
-
-// A NUL cannot come from this API's own strings: request strings that reach a response are
-// codes, decimal strings or ids, which all exclude control characters.
-const MARK = '\u0000bigint:';
-const MARKED = /"\\u0000bigint:(-?[0-9]+)"/g;
+import { randomUUID } from 'node:crypto';
 
 export function stringifyExact(value: unknown): string {
+  // A fresh marker per call: a string from a request (a customer name, say) cannot predict it,
+  // so no string can be turned into a number.
+  const mark = `bigint:${randomUUID()}:`;
+  const marked = new RegExp(`"${mark}(-?[0-9]+)"`, 'g');
   return JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === 'bigint' ? `${MARK}${v.toString()}` : v,
-  ).replace(MARKED, '$1');
+    typeof v === 'bigint' ? `${mark}${v.toString()}` : v,
+  ).replace(marked, '$1');
 }
