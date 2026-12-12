@@ -36,14 +36,14 @@ import type {
   Tx,
 } from '@meterline/db';
 import { queryLineEvents } from '@meterline/clickhouse';
-import { decimal, fromMinorUnits, toDecimalString } from '@meterline/domain';
-import type { Cents } from '@meterline/domain';
+import { decimal, toDecimalString } from '@meterline/domain';
 
 import { isoFromClickHouse } from '../events/event-lookup.ts';
 import { parseBody, readJsonBody } from '../http/body.ts';
 import { keyOf, requestIdOf } from '../http/context.ts';
 import { AdminKeyGuard, WIRED } from '../http/guard.ts';
 import { stringifyExact } from '../http/json.ts';
+import { euros } from '../http/money.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
@@ -61,11 +61,6 @@ const STATUSES: readonly InvoiceStatus[] = [
   'voided',
 ];
 const EXPANSIONS = new Set(['lines', 'customer']);
-
-/** "92.00": two decimals, as LLD 6 §1 formats money. */
-export function euros(cents: Cents): string {
-  return fromMinorUnits(cents, 'EUR').amount.toFixed(2);
-}
 
 /** numeric(38,12) as PostgreSQL prints it → canonical ("120.000000000000" → "120"). */
 function plain(value: string): string {

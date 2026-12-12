@@ -21,3 +21,5 @@ export { emissionIntervalUs, GCRA_SCRIPT, gcraStep } from './gcra.ts';
 export type { GcraStep, RateLimit, TakeResult } from './gcra.ts';
 export { createRateLimiter, rateLimitKey } from './rate-limiter.ts';
 export type { RateLimiter, RateLimiterOptions } from './rate-limiter.ts';
+export { createEstimateCache, ESTIMATE_TTL_SECONDS, estimateCacheKey } from './estimate-cache.ts';
+export type { EstimateCache } from './estimate-cache.ts';

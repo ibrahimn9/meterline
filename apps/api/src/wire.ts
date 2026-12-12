@@ -10,11 +10,13 @@ import type { Logger } from '@meterline/observability';
 import {
   createApiKeyCache,
   createCustomerCache,
+  createEstimateCache,
   createKeyAuthenticator,
   createRateLimiter,
 } from '@meterline/redis';
 import type {
   CustomerCache,
+  EstimateCache,
   KeyAuthenticator,
   RateLimit,
   RateLimiter,
@@ -47,6 +49,8 @@ export interface WiredApi {
   events: EventLookup;
   /** Ingest's acceptance cache (LLD 3 §2.3): dropped when a customer's answer changes. */
   customerCache: CustomerCache;
+  /** Upcoming-invoice estimates, 30 s per customer (LLD 4 §7). */
+  estimateCache: EstimateCache;
   /**
    * Stripe live mode. Always false in v1: the startup guard refuses any key but sk_test_ (M5),
    * so test-only endpoints such as close-period-now (FR-SUB-07) are always available.
@@ -95,6 +99,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     clock,
     events,
     customerCache: createCustomerCache(redis),
+    estimateCache: createEstimateCache(redis),
     liveMode: false,
     logger,
     ready: async () => {

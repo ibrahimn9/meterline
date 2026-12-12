@@ -10,6 +10,7 @@ export interface BillingCharge {
   id: string;
   position: number;
   metricVersionId: string;
+  metricVersion: number;
   metricCode: string;
   metricName: string;
   aggregation: MetricAggregation;
@@ -50,6 +51,7 @@ export async function loadBillingPlan(
     id: string;
     position: number;
     metric_version_id: string;
+    metric_version: number;
     code: string;
     name: string;
     aggregation: MetricAggregation;
@@ -59,7 +61,8 @@ export async function loadBillingPlan(
     config: unknown;
     free_units: string;
   }>(
-    `SELECT c.id, c.position, c.metric_version_id, m.code, m.name, mv.aggregation, mv.property,
+    `SELECT c.id, c.position, c.metric_version_id, mv.version AS metric_version, m.code, m.name,
+            mv.aggregation, mv.property,
             mv.filters, c.model, c.config, c.free_units
      FROM charges c
      JOIN metric_versions mv ON mv.tenant_id = c.tenant_id AND mv.id = c.metric_version_id
@@ -77,6 +80,7 @@ export async function loadBillingPlan(
       id: row.id,
       position: row.position,
       metricVersionId: row.metric_version_id,
+      metricVersion: row.metric_version,
       metricCode: row.code,
       metricName: row.name,
       aggregation: row.aggregation,

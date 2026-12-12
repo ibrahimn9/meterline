@@ -362,4 +362,50 @@ export const lineEventsResponse = z.object({
   ),
 });
 
+export const customerUsageResponse = z.object({
+  customer: customerRef,
+  subscription_id: uuid,
+  period_start: iso,
+  period_end: iso,
+  /** Events are counted in [period_start, usage_to): now, for the current period. */
+  usage_to: iso,
+  charges: z.array(
+    z.object({
+      charge_id: uuid,
+      metric: z.object({
+        code: z.string(),
+        name: z.string(),
+        version: z.int(),
+        aggregation: z.enum(['count', 'sum', 'max', 'unique_count']),
+      }),
+      model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
+      quantity: decimal,
+      free_units: decimal,
+      billable_quantity: decimal,
+      breakdown: z.array(breakdownRow),
+      amount_exact: decimal,
+      amount_cents: cents,
+      amount: money,
+    }),
+  ),
+  usage_total_cents: cents,
+  usage_total: money,
+});
+
+export const upcomingInvoiceResponse = z.object({
+  estimate: z.literal(true),
+  computed_at: iso,
+  customer: customerRef,
+  subscription_id: uuid,
+  period_start: iso,
+  period_end: iso,
+  usage_to: iso,
+  currency: z.literal('EUR'),
+  subtotal_cents: cents,
+  subtotal: money,
+  total_cents: cents,
+  total: money,
+  lines: z.array(invoiceLineResponse.omit({ id: true })),
+});
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });
