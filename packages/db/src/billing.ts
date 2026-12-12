@@ -363,3 +363,60 @@ export async function tenantBillingSettings(
   const row = rows[0];
   return row ? { prefix: row.invoice_prefix, graceHours: row.grace_hours } : null;
 }
+
+export interface SnapshotRecord {
+  periodStart: Date;
+  chargeId: string;
+  seq: number;
+  billedQuantity: string;
+  invoiceLineId: string;
+}
+
+/** Every usage snapshot of a subscription (FR-INV-11 recomputation), oldest first. */
+export async function subscriptionSnapshots(
+  tx: Tx,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<SnapshotRecord[]> {
+  const { rows } = await tx.query<{
+    period_start: Date;
+    charge_id: string;
+    seq: number;
+    billed_quantity: string;
+    invoice_line_id: string;
+  }>(
+    `SELECT period_start, charge_id, seq, billed_quantity, invoice_line_id
+     FROM usage_snapshots
+     WHERE tenant_id = $1 AND subscription_id = $2
+     ORDER BY period_start, charge_id, seq`,
+    [tenantId, subscriptionId],
+  );
+  return rows.map((row) => ({
+    periodStart: row.period_start,
+    chargeId: row.charge_id,
+    seq: row.seq,
+    billedQuantity: row.billed_quantity,
+    invoiceLineId: row.invoice_line_id,
+  }));
+}
+
+export interface SubscriptionInvoice extends PeriodInvoice {
+  subtotalCents: bigint;
+}
+
+/** Every invoice of a subscription, by period (FR-INV-11 recomputation). */
+export async function subscriptionInvoices(
+  tx: Tx,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<SubscriptionInvoice[]> {
+  const { rows } = await tx.query<InvoiceRow & { subtotal_cents: string }>(
+    `SELECT ${INVOICE_COLUMNS}, subtotal_cents FROM invoices
+     WHERE tenant_id = $1 AND subscription_id = $2 ORDER BY period_start`,
+    [tenantId, subscriptionId],
+  );
+  return rows.map((row) => ({
+    ...periodInvoice(row),
+    subtotalCents: BigInt(row.subtotal_cents),
+  }));
+}

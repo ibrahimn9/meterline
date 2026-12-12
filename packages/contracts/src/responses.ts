@@ -318,4 +318,48 @@ export const creditNoteResponse = z.object({
   created_at: iso,
 });
 
+const comparedCents = z.object({ stored: cents, expected: cents });
+
+export const invoiceVerificationResponse = z.object({
+  invoice_id: uuid,
+  matches: z.boolean(),
+  checked_at: iso,
+  subtotal_cents: comparedCents,
+  total_cents: comparedCents,
+  lines: z.array(
+    z.object({
+      line_id: uuid,
+      position: z.int(),
+      kind: z.enum(['base_fee', 'usage', 'adjustment']),
+      status: z.enum(['match', 'explained', 'pending', 'mismatch']),
+      stored_amount_cents: cents,
+      expected_amount_cents: cents.nullable(),
+      billed_quantity: decimal.nullable(),
+      current_quantity: decimal.nullable(),
+      explained_by: uuid.nullable(),
+      detail: z.string(),
+    }),
+  ),
+});
+
+export const lineEventsResponse = z.object({
+  line_id: uuid,
+  metric: z.object({
+    code: z.string(),
+    aggregation: z.enum(['count', 'sum', 'max', 'unique_count']),
+  }),
+  period_start: iso,
+  period_end: iso,
+  next_cursor: z.string().nullable(),
+  data: z.array(
+    z.object({
+      transaction_id: z.string(),
+      timestamp: iso,
+      ingested_at: iso,
+      counted: z.boolean(),
+      properties: z.record(z.string(), z.unknown()),
+    }),
+  ),
+});
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

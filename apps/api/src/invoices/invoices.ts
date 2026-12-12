@@ -22,6 +22,7 @@ import {
   getInvoice,
   invoiceLines,
   listInvoices,
+  loadBillingPlan,
   markInvoicePaid,
   recordAudit,
   tenantBillingSettings,
@@ -34,9 +35,11 @@ import type {
   InvoiceStatus,
   Tx,
 } from '@meterline/db';
+import { queryLineEvents } from '@meterline/clickhouse';
 import { decimal, fromMinorUnits, toDecimalString } from '@meterline/domain';
 import type { Cents } from '@meterline/domain';
 
+import { isoFromClickHouse } from '../events/event-lookup.ts';
 import { parseBody, readJsonBody } from '../http/body.ts';
 import { keyOf, requestIdOf } from '../http/context.ts';
 import { AdminKeyGuard, WIRED } from '../http/guard.ts';
@@ -46,6 +49,8 @@ import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
 import { instantOf, parseCustomerRef } from '../usage/usage.ts';
 import type { WiredApi } from '../wire.ts';
+import { verifyInvoice } from './verification.ts';
+import type { VerificationReport } from './verification.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES: readonly InvoiceStatus[] = [
@@ -146,6 +151,38 @@ function eventSource(invoice: InvoiceRecord, status: InvoiceStatus) {
     periodStart: invoice.periodStart,
     periodEnd: invoice.periodEnd,
   };
+}
+
+export function renderVerification(report: VerificationReport, checkedAt: Date) {
+  return {
+    invoice_id: report.invoiceId,
+    matches: report.matches,
+    checked_at: checkedAt.toISOString(),
+    subtotal_cents: report.subtotalCents,
+    total_cents: report.totalCents,
+    lines: report.lines.map((line) => ({
+      line_id: line.lineId,
+      position: line.position,
+      kind: line.kind,
+      status: line.status,
+      stored_amount_cents: line.storedAmountCents,
+      expected_amount_cents: line.expectedAmountCents,
+      billed_quantity: line.billedQuantity === null ? null : toDecimalString(line.billedQuantity),
+      current_quantity:
+        line.currentQuantity === null ? null : toDecimalString(line.currentQuantity),
+      explained_by: line.explainedBy,
+      detail: line.detail,
+    })),
+  };
+}
+
+/** Line events page cursor: the last event's sort key (timestamp ms, transaction id). */
+function eventCursor(after: string | null): { timestampMs: number; transactionId: string } | null {
+  if (after === null) return null;
+  const match = /^([0-9]{1,15})\|(.+)$/s.exec(after);
+  if (match === null)
+    throw new ApiProblem('invalid_request', 'cursor is not one this API returned');
+  return { timestampMs: Number(match[1]), transactionId: match[2] ?? '' };
 }
 
 export function invoiceNotFound(id: string): ApiProblem {
@@ -428,5 +465,99 @@ export class InvoicesController {
       return { status: 201, body: stringifyExact(renderCreditNote(note)) };
     });
     sendJson(res, response);
+  }
+
+  /** FR-INV-11, LLD 4 §8: the invoice recomputed from the plan and the raw events. */
+  @Get(':id/verification')
+  async verification(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const report = UUID.test(id) ? await verifyInvoice(this.wired, tenantId, id) : null;
+    if (report === null) throw invoiceNotFound(id);
+    const checkedAt = new Date(this.wired.clock.nowMs());
+    sendJson(res, { status: 200, body: stringifyExact(renderVerification(report, checkedAt)) });
+  }
+
+  /**
+   * NFR-AUD-01: the events behind a usage or late-adjustment line, oldest first, paged. For an
+   * adjustment they are the events of the period it corrects; `ingested_at` shows the late ones.
+   */
+  @Get(':id/lines/:lineId/events')
+  async lineEvents(
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const page = pageOf(req);
+    const after = eventCursor(page.after);
+    const found =
+      UUID.test(id) && UUID.test(lineId)
+        ? await this.wired.db.withTenantTx(tenantId, async (tx) => {
+            const invoice = await getInvoice(tx, tenantId, id);
+            if (invoice === null) return null;
+            const line = (await invoiceLines(tx, tenantId, invoice.id)).find(
+              (l) => l.id === lineId,
+            );
+            if (line === undefined || line.chargeId === null) return null;
+            const billed =
+              line.kind === 'adjustment' && line.adjustsInvoiceId !== null
+                ? await getInvoice(tx, tenantId, line.adjustsInvoiceId)
+                : invoice;
+            if (billed === null) return null;
+            const plan = await loadBillingPlan(tx, tenantId, billed.planVersionId);
+            const charge = plan?.charges.find((c) => c.id === line.chargeId);
+            if (charge === undefined) return null;
+            return { invoice: billed, line, charge };
+          })
+        : null;
+    if (found === null) {
+      throw new ApiProblem('not_found', `no usage line ${JSON.stringify(lineId)} on this invoice`);
+    }
+    const { invoice, line, charge } = found;
+    const result = await queryLineEvents(
+      this.wired.clickhouse,
+      {
+        tenantId,
+        customerId: invoice.customerId,
+        metric: {
+          code: charge.metricCode,
+          aggregation: charge.aggregation,
+          property: charge.property,
+          filters: charge.filters,
+        },
+        fromMs: invoice.periodStart.getTime(),
+        toMs: invoice.periodEnd.getTime(),
+      },
+      { limit: page.limit, after },
+    );
+    // Stored properties are spliced in unchanged, so their numbers never become floats (ADR-004).
+    const data = result.events.map((event) => {
+      const head = JSON.stringify({
+        transaction_id: event.transactionId,
+        timestamp: isoFromClickHouse(event.timestamp),
+        ingested_at: isoFromClickHouse(event.ingestedAt),
+        counted: event.usable,
+      });
+      return `${head.slice(0, -1)},"properties":${event.properties}}`;
+    });
+    const last = result.events.at(-1);
+    const head = JSON.stringify({
+      line_id: line.id,
+      metric: { code: charge.metricCode, aggregation: charge.aggregation },
+      period_start: invoice.periodStart.toISOString(),
+      period_end: invoice.periodEnd.toISOString(),
+      next_cursor:
+        result.hasMore && last !== undefined
+          ? encodeCursor(
+              `${String(Date.parse(isoFromClickHouse(last.timestamp)))}|${last.transactionId}`,
+            )
+          : null,
+    });
+    sendJson(res, { status: 200, body: `${head.slice(0, -1)},"data":[${data.join(',')}]}` });
   }
 }

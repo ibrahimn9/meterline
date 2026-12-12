@@ -90,6 +90,8 @@ export {
   loadBillingPlan,
   lockPeriodClose,
   previousPeriodInvoice,
+  subscriptionInvoices,
+  subscriptionSnapshots,
   tenantBillingSettings,
 } from './billing.ts';
 export type {
@@ -100,6 +102,8 @@ export type {
   NewInvoice,
   NewInvoiceLine,
   PeriodInvoice,
+  SnapshotRecord,
+  SubscriptionInvoice,
 } from './billing.ts';
 export {
   createCreditNote,

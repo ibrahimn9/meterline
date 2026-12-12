@@ -12,6 +12,7 @@ import {
   queryAggregate,
   queryBreakdown,
   queryDaily,
+  queryLineEvents,
   queryPreview,
 } from '../src/index.ts';
 import type { EventRow, MetricDefinition, UsageScope } from '../src/index.ts';
@@ -391,6 +392,49 @@ describe('metric preview (LLD 6 §2, blueprint S6)', () => {
       ['{"tokens":"12","model":"large"}', 'ignored'],
       ['{"tokens":90,"model":"small"}', 'filtered_out'],
       ['{"tokens":1200,"model":"large"}', 'counted'],
+    ]);
+  });
+});
+
+describe('queryLineEvents (NFR-AUD-01)', () => {
+  it('pages the counted events oldest first, with the same scope and filters', async () => {
+    const s = seed();
+    const other = seed();
+    const metric: MetricDefinition = {
+      code: 'llm_tokens',
+      aggregation: 'sum',
+      property: 'tokens',
+      filters: [{ property: 'model', op: 'eq', values: ['large'] }],
+    };
+    const rows = [
+      row(s, PERIOD_START, '{"tokens":1,"model":"large"}'),
+      row(s, PERIOD_START, '{"tokens":2,"model":"large"}'),
+      row(s, PERIOD_START + 1, '{"tokens":"x","model":"large"}'),
+      row(s, PERIOD_START + 2, '{"tokens":9,"model":"small"}'),
+      row(s, PERIOD_END, '{"tokens":9,"model":"large"}'),
+      row(other, PERIOD_START, '{"tokens":9,"model":"large"}'),
+    ];
+    await insert(rows);
+    const scope: UsageScope = {
+      tenantId: s.tenantId,
+      customerId: s.customerId,
+      metric,
+      fromMs: PERIOD_START,
+      toMs: PERIOD_END,
+    };
+    const sameInstant = [rows[0], rows[1]].map((r) => r?.transactionId ?? '').sort();
+    const first = await queryLineEvents(ch.client, scope, { limit: 2, after: null });
+    expect(first.hasMore).toBe(true);
+    expect(first.events.map((e) => e.transactionId)).toEqual(sameInstant);
+    expect(first.events[0]).toMatchObject({ timestamp: '2026-11-12 00:00:00.000', usable: true });
+    const last = first.events[1];
+    const second = await queryLineEvents(ch.client, scope, {
+      limit: 2,
+      after: { timestampMs: PERIOD_START, transactionId: last?.transactionId ?? '' },
+    });
+    expect(second.hasMore).toBe(false);
+    expect(second.events.map((e) => [e.transactionId, e.usable])).toEqual([
+      [rows[2]?.transactionId, false],
     ]);
   });
 });

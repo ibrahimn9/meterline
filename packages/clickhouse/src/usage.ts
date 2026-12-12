@@ -305,6 +305,39 @@ ${FINAL_SETTINGS}`,
   };
 }
 
+/** A page of the events behind an invoice line (NFR-AUD-01), after the last one shown. */
+export interface EventPage {
+  readonly limit: number;
+  readonly after: { readonly timestampMs: number; readonly transactionId: string } | null;
+}
+
+/**
+ * NFR-AUD-01: the events a usage aggregate counted, oldest first, keyset-paged on the sort key
+ * (timestamp, transaction_id). Same scope and filters as {@link compileAggregate}; `usable`
+ * marks events without a value the aggregation can use (FR-MET-04). One row more than the
+ * limit tells there is a next page.
+ */
+export function compileLineEvents(scope: UsageScope, page: EventPage): CompiledQuery {
+  const { usable } = expressions(scope.metric);
+  const { where, params } = scoped(scope);
+  let after = '';
+  if (page.after !== null) {
+    params.afterTs = dateTime64(page.after.timestampMs);
+    params.afterTxn = page.after.transactionId;
+    after = `\n  AND (timestamp, transaction_id) > ({afterTs:DateTime64(3, 'UTC')}, {afterTxn:String})`;
+  }
+  return {
+    query: `SELECT transaction_id, toString(timestamp) AS event_ts, properties,
+       toString(ingested_at) AS ingested, toBool(${usable}) AS usable
+FROM events FINAL
+${where}${after}
+ORDER BY timestamp, transaction_id
+LIMIT ${String(page.limit + 1)}
+${FINAL_SETTINGS}`,
+    params,
+  };
+}
+
 export interface EventKey {
   readonly tenantId: string;
   readonly customerId: string;
@@ -488,5 +521,39 @@ export async function queryPreview(
       properties: event.properties,
       status: !event.matched ? 'filtered_out' : event.usable ? 'counted' : 'ignored',
     })),
+  };
+}
+
+export interface LineEvent {
+  readonly transactionId: string;
+  /** ClickHouse text form, 'YYYY-MM-DD hh:mm:ss.sss' UTC. */
+  readonly timestamp: string;
+  readonly properties: string;
+  /** When the sink stored it: later than the invoice for late events (BR-53). */
+  readonly ingestedAt: string;
+  readonly usable: boolean;
+}
+
+export async function queryLineEvents(
+  client: ClickHouseClient,
+  scope: UsageScope,
+  page: EventPage,
+): Promise<{ events: LineEvent[]; hasMore: boolean }> {
+  const rows = await select<{
+    transaction_id: string;
+    event_ts: string;
+    properties: string;
+    ingested: string;
+    usable: boolean;
+  }>(client, compileLineEvents(scope, page));
+  return {
+    events: rows.slice(0, page.limit).map((row) => ({
+      transactionId: row.transaction_id,
+      timestamp: row.event_ts,
+      properties: row.properties,
+      ingestedAt: row.ingested,
+      usable: row.usable,
+    })),
+    hasMore: rows.length > page.limit,
   };
 }
