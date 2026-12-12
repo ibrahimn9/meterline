@@ -18,6 +18,7 @@ import {
   cancelJob,
   createCreditNote,
   findCustomer,
+  getCustomer,
   getInvoice,
   invoiceLines,
   listInvoices,
@@ -27,6 +28,7 @@ import {
   recordAudit,
   recordManualPayment,
   tenantBillingSettings,
+  tenantProfile,
   voidInvoice,
 } from '@meterline/db';
 import type {
@@ -52,6 +54,7 @@ import { runWrite, sendJson } from '../http/write.ts';
 import { instantOf, parseCustomerRef } from '../usage/usage.ts';
 import { emitEvent } from '../webhooks/emit.ts';
 import type { WiredApi } from '../wire.ts';
+import { invoicePdf } from './invoice-pdf.ts';
 import { verifyInvoice } from './verification.ts';
 import type { VerificationReport } from './verification.ts';
 
@@ -490,6 +493,55 @@ export class InvoicesController {
       status: 200,
       body: JSON.stringify({ data: attempts.map(renderPaymentAttempt), next_cursor: null }),
     });
+  }
+
+  /**
+   * FR-INV-10: the invoice as a PDF, built on request from the stored figures, so it always shows
+   * the current status (paid, void). A draft has no number yet and is refused.
+   */
+  @Get(':id/pdf')
+  async pdf(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = principalOf(req);
+    const found = UUID.test(id)
+      ? await this.wired.db.withTenantTx(tenantId, async (tx) => {
+          const invoice = await getInvoice(tx, tenantId, id);
+          if (invoice === null) return null;
+          const [lines, tenant, customer] = [
+            await invoiceLines(tx, tenantId, invoice.id),
+            await tenantProfile(tx, tenantId),
+            await getCustomer(tx, tenantId, { id: invoice.customerId }),
+          ];
+          return { invoice, lines, tenant, customer };
+        })
+      : null;
+    if (found === null) throw invoiceNotFound(id);
+    const { invoice, lines, tenant, customer } = found;
+    if (invoice.status === 'draft' || invoice.number === null) {
+      throw new ApiProblem('invoice_not_finalized', 'a draft invoice has no PDF yet');
+    }
+    const body = invoicePdf({
+      tenantName: tenant?.name ?? '',
+      invoice,
+      lines,
+      customer: {
+        name: customer?.name ?? null,
+        email: customer?.email ?? null,
+        address: customer?.billingAddress ?? null,
+      },
+    });
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(body.length),
+      // The number is the tenant prefix ([A-Z0-9], LLD 1 §3.1), the year and digits (ADR-009):
+      // safe inside a quoted filename.
+      'Content-Disposition': `attachment; filename="${invoice.number}.pdf"`,
+      'Cache-Control': 'private, no-store',
+    });
+    res.end(body);
   }
 
   @Get(':id/verification')

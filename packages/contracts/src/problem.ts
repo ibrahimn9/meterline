@@ -78,6 +78,7 @@ export const API_ERRORS = {
     status: 409,
     title: 'Only an unpaid finalized invoice can be marked paid',
   },
+  invoice_not_finalized: { status: 409, title: 'A draft invoice has no PDF yet' },
   invoice_not_creditable: {
     status: 409,
     title: 'Credit notes need a finalized, payment_failed or paid invoice',

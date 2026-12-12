@@ -78,6 +78,8 @@ interface Response {
   description: string;
   schema: z.ZodType;
   example: unknown;
+  /** A non-JSON body, documented as binary; `schema` then describes it as a string. */
+  contentType?: 'application/pdf';
 }
 
 export interface Operation {
@@ -1509,6 +1511,26 @@ export const OPERATIONS: readonly Operation[] = [
   },
   {
     method: 'get',
+    path: '/v1/invoices/{id}/pdf',
+    operationId: 'getInvoicePdf',
+    summary: 'The invoice as an A4 PDF, with its current status',
+    tag: 'Invoices',
+    scope: 'admin',
+    requirements: ['FR-INV-10'],
+    service: 'api',
+    parameters: [INVOICE_PARAM],
+    responses: {
+      200: {
+        description: 'A PDF download named after the invoice number.',
+        schema: z.string().startsWith('%PDF-'),
+        example: '%PDF-1.4',
+        contentType: 'application/pdf',
+      },
+    },
+    problems: ['not_found', 'invoice_not_finalized'],
+  },
+  {
+    method: 'get',
     path: '/v1/invoices/{id}/verification',
     operationId: 'verifyInvoice',
     summary: 'Recompute the invoice from the plan version and the raw events',
@@ -2382,12 +2404,15 @@ function operationObject(operation: Operation): JsonSchema {
   for (const [status, response] of Object.entries(operation.responses)) {
     responses[status] = {
       description: response.description,
-      content: {
-        'application/json': {
-          schema: responseSchema(response.schema),
-          example: response.example,
-        },
-      },
+      content:
+        response.contentType === undefined
+          ? {
+              'application/json': {
+                schema: responseSchema(response.schema),
+                example: response.example,
+              },
+            }
+          : { [response.contentType]: { schema: { type: 'string', format: 'binary' } } },
     };
   }
   return {

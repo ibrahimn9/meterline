@@ -122,6 +122,10 @@ function conformsToOpenApi(
   expect(operation, `${method} ${url} is not in the OpenAPI registry`).toBeDefined();
   const response = operation?.responses[status];
   expect(response, `${method} ${url} answered an undocumented ${String(status)}`).toBeDefined();
+  if (response?.contentType !== undefined) {
+    expect(contentType, `${method} ${url} ${String(status)}`).toBe(response.contentType);
+    return;
+  }
   const parsed = response?.schema.safeParse(JSON.parse(body));
   expect(
     parsed?.error,
