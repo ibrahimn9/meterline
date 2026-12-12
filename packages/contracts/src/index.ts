@@ -80,7 +80,14 @@ export { billingAddressSchema, createCustomerSchema, updateCustomerSchema } from
 export type { CreateCustomerRequest, UpdateCustomerRequest } from './customers.ts';
 export { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 export type { CreateSubscriptionRequest } from './subscriptions.ts';
-export { creditNoteEvent, invoiceEvent, WEBHOOK_EVENT_TYPES } from './webhooks.ts';
+export {
+  creditNoteEvent,
+  invoiceEvent,
+  pingEvent,
+  subscriptionEvent,
+  WEBHOOK_EVENT_TYPES,
+  webhookBody,
+} from './webhooks.ts';
 export type {
   CreditNoteEventSource,
   InvoiceEventSource,

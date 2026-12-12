@@ -1,8 +1,10 @@
 /**
  * Outgoing webhook bodies (LLD 5 §B.2): thin objects, captured when the event happens and
- * queued with the change that causes it (ADR-007). Cents are decimal strings in the queued
- * payload, which is plain JSON; the emitter (M5) writes them as exact integers.
+ * written with the change that causes it (ADR-007, ADR-022). Cents are bigints (ADR-004) and
+ * become exact JSON integers through `JSON.rawJSON`, so {@link webhookBody} is a plain
+ * `JSON.stringify`.
  */
+import './json.ts';
 
 /** FR-WHK-02: the event types of v1. */
 export const WEBHOOK_EVENT_TYPES = [
@@ -19,7 +21,8 @@ export const WEBHOOK_EVENT_TYPES = [
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
 export interface WebhookEvent {
-  type: WebhookEventType;
+  /** A subscribable type, or `ping` (POST /v1/webhook-endpoints/{id}/test). */
+  type: WebhookEventType | 'ping';
   timestamp: string;
   data: Record<string, unknown>;
 }
@@ -49,7 +52,7 @@ export function invoiceEvent(
       number: invoice.number,
       customer_external_id: invoice.customerExternalId,
       status: invoice.status,
-      total_cents: invoice.totalCents.toString(),
+      total_cents: JSON.rawJSON(invoice.totalCents.toString()),
       currency: invoice.currency,
       period_start: invoice.periodStart.toISOString(),
       period_end: invoice.periodEnd.toISOString(),
@@ -79,9 +82,58 @@ export function creditNoteEvent(at: Date, note: CreditNoteEventSource): WebhookE
       invoice_id: note.invoiceId,
       invoice_number: note.invoiceNumber,
       customer_external_id: note.customerExternalId,
-      amount_cents: note.amountCents.toString(),
+      amount_cents: JSON.rawJSON(note.amountCents.toString()),
       currency: note.currency,
       reason: note.reason,
     },
   };
+}
+
+export interface SubscriptionEventSource {
+  id: string;
+  customerExternalId: string;
+  planCode: string;
+  planVersion: number;
+  status: string;
+  startedAt: Date;
+  currentPeriodStart: Date;
+  currentPeriodEnd: Date;
+  terminatedAt: Date | null;
+}
+
+export function subscriptionEvent(
+  type: Extract<WebhookEventType, `subscription.${string}`>,
+  at: Date,
+  sub: SubscriptionEventSource,
+): WebhookEvent {
+  return {
+    type,
+    timestamp: at.toISOString(),
+    data: {
+      id: sub.id,
+      object: 'subscription',
+      customer_external_id: sub.customerExternalId,
+      plan_code: sub.planCode,
+      plan_version: sub.planVersion,
+      status: sub.status,
+      started_at: sub.startedAt.toISOString(),
+      current_period_start: sub.currentPeriodStart.toISOString(),
+      current_period_end: sub.currentPeriodEnd.toISOString(),
+      terminated_at: sub.terminatedAt?.toISOString() ?? null,
+    },
+  };
+}
+
+/** The test message of POST /v1/webhook-endpoints/{id}/test. */
+export function pingEvent(at: Date, endpointId: string): WebhookEvent {
+  return {
+    type: 'ping',
+    timestamp: at.toISOString(),
+    data: { object: 'ping', endpoint_id: endpointId },
+  };
+}
+
+/** The message body as stored and sent: `{type, timestamp, data}`. */
+export function webhookBody(event: WebhookEvent): string {
+  return JSON.stringify(event);
 }

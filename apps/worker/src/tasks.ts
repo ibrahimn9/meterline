@@ -1,14 +1,18 @@
 /**
  * graphile-worker tasks and crontab (ADR-007, tech spec §5). Cron tasks run as meterline_system
- * through the functions of migration 0014; per-tenant work runs as meterline_app.
+ * through the functions of migrations 0014 and 0016; per-tenant work runs as meterline_app.
  */
+import { subscriptionEvent, webhookBody } from '@meterline/contracts';
 import {
-  activateDueSubscriptions,
   addJobIfAbsent,
   billingQueue,
+  dueActivations,
   duePeriodCloses,
+  emitWebhook,
+  getSubscription,
   IDEMPOTENCY_WINDOW_HOURS,
   pruneIdempotencyKeys,
+  updateSubscription,
 } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
@@ -28,6 +32,27 @@ export const CRONTAB = [
 export const CLOSE_MAX_ATTEMPTS = 25;
 
 /**
+ * BR-40: a pending subscription whose start has arrived becomes active, with its
+ * subscription.started webhook in the same tenant transaction (ADR-022). Returns whether this
+ * call activated it (a concurrent run or a terminate may have got there first).
+ */
+export async function activateSubscription(
+  db: Db,
+  tenantId: string,
+  subscriptionId: string,
+  now: Date,
+): Promise<boolean> {
+  return db.withTenantTx(tenantId, async (tx) => {
+    const sub = await getSubscription(tx, tenantId, subscriptionId, { forUpdate: true });
+    if (sub?.status !== 'pending' || sub.startedAt.getTime() > now.getTime()) return false;
+    const after = await updateSubscription(tx, tenantId, sub.id, { status: 'active' });
+    const event = subscriptionEvent('subscription.started', now, after);
+    await emitWebhook(tx, tenantId, event.type, webhookBody(event));
+    return true;
+  });
+}
+
+/**
  * LLD 4 §4.1: activates subscriptions whose start arrived, then queues a close for every period
  * past its grace window. A close already queued keeps its payload (barrier targets, grace) and
  * run time: the key deduplicates.
@@ -36,10 +61,14 @@ export async function schedulePeriodCloses(
   db: Db,
   now: Date,
 ): Promise<{ activated: number; queued: number }> {
-  return db.withSystemTx(async (tx) => {
-    const activated = await activateDueSubscriptions(tx, now);
-    const due = await duePeriodCloses(tx, now);
-    for (const close of due) {
+  const due = await db.withSystemTx((tx) => dueActivations(tx, now));
+  let activated = 0;
+  for (const { tenantId, subscriptionId } of due) {
+    if (await activateSubscription(db, tenantId, subscriptionId, now)) activated += 1;
+  }
+  const queued = await db.withSystemTx(async (tx) => {
+    const closes = await duePeriodCloses(tx, now);
+    for (const close of closes) {
       await addJobIfAbsent(tx, {
         task: 'close_period',
         payload: {
@@ -52,8 +81,9 @@ export async function schedulePeriodCloses(
         maxAttempts: CLOSE_MAX_ATTEMPTS,
       });
     }
-    return { activated, queued: due.length };
+    return closes.length;
   });
+  return { activated, queued };
 }
 
 export interface TaskDeps extends CloseDeps {

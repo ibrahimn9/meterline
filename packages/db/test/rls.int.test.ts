@@ -31,6 +31,9 @@ const EXTRA_POLICIES = new Map([
   ['subscriptions', 'meterline_jobs to meterline_jobs'],
   ['invoices', 'meterline_jobs to meterline_jobs'],
   ['idempotency_keys', 'meterline_jobs to meterline_jobs'],
+  ['webhook_endpoints', 'meterline_jobs to meterline_jobs'],
+  ['webhook_deliveries', 'meterline_jobs to meterline_jobs'],
+  ['webhook_attempts', 'meterline_jobs to meterline_jobs'],
 ]);
 
 async function countAs(tx: Tx, table: string): Promise<number> {

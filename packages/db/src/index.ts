@@ -75,8 +75,9 @@ export type {
   SubscriptionStatus,
 } from './subscriptions.ts';
 export {
-  activateDueSubscriptions,
   addJobIfAbsent,
+  disableFailingEndpoints,
+  dueActivations,
   duePeriodCloses,
   pruneIdempotencyKeys,
 } from './system-jobs.ts';
@@ -120,3 +121,16 @@ export type {
   InvoiceRecord,
   InvoiceStatus,
 } from './invoices.ts';
+export {
+  deleteEndpoint,
+  emitWebhook,
+  enqueueDelivery,
+  expireEndpointSecrets,
+  getEndpoint,
+  insertEndpoint,
+  insertEndpointSecret,
+  listEndpoints,
+  updateEndpoint,
+  validEndpointSecrets,
+} from './webhooks.ts';
+export type { EmitOptions, EndpointRecord, EndpointStatus } from './webhooks.ts';

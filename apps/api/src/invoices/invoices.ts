@@ -17,7 +17,6 @@ import {
   allocateCreditNoteNumber,
   cancelJob,
   createCreditNote,
-  enqueueJob,
   findCustomer,
   getInvoice,
   invoiceLines,
@@ -48,6 +47,7 @@ import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
 import { instantOf, parseCustomerRef } from '../usage/usage.ts';
+import { emitEvent } from '../webhooks/emit.ts';
 import type { WiredApi } from '../wire.ts';
 import { verifyInvoice } from './verification.ts';
 import type { VerificationReport } from './verification.ts';
@@ -324,11 +324,8 @@ export class InvoicesController {
       const at = new Date(this.wired.clock.nowMs());
       await voidInvoice(tx, tenantId, before.id, { reason, at });
       await cancelJob(tx, `charge:${before.id}`);
-      await enqueueJob(tx, {
-        task: 'emit_webhook',
-        payload: { tenantId, ...invoiceEvent('invoice.voided', at, eventSource(before, 'voided')) },
-        jobKey: `emit:invoice.voided:${before.id}`,
-      });
+      const event = invoiceEvent('invoice.voided', at, eventSource(before, 'voided'));
+      await emitEvent(tx, tenantId, event);
       await this.audit(
         req,
         tx,
@@ -365,11 +362,8 @@ export class InvoicesController {
       const at = new Date(this.wired.clock.nowMs());
       await markInvoicePaid(tx, tenantId, before.id, at);
       await cancelJob(tx, `charge:${before.id}`);
-      await enqueueJob(tx, {
-        task: 'emit_webhook',
-        payload: { tenantId, ...invoiceEvent('invoice.paid', at, eventSource(before, 'paid')) },
-        jobKey: `emit:invoice.paid:${before.id}`,
-      });
+      const event = invoiceEvent('invoice.paid', at, eventSource(before, 'paid'));
+      await emitEvent(tx, tenantId, event);
       await this.audit(
         req,
         tx,
@@ -428,23 +422,17 @@ export class InvoicesController {
         amountCents: input.amountCents,
         reason: input.reason,
       });
-      await enqueueJob(tx, {
-        task: 'emit_webhook',
-        payload: {
-          tenantId,
-          ...creditNoteEvent(at, {
-            id: note.id,
-            number,
-            invoiceId: invoice.id,
-            invoiceNumber: invoice.number,
-            customerExternalId: invoice.customerExternalId,
-            amountCents: note.amountCents,
-            currency: invoice.currency,
-            reason: note.reason,
-          }),
-        },
-        jobKey: `emit:credit_note.created:${note.id}`,
+      const event = creditNoteEvent(at, {
+        id: note.id,
+        number,
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.number,
+        customerExternalId: invoice.customerExternalId,
+        amountCents: note.amountCents,
+        currency: invoice.currency,
+        reason: note.reason,
       });
+      await emitEvent(tx, tenantId, event);
       await this.audit(
         req,
         tx,

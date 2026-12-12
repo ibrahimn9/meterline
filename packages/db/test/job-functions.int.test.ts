@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  activateDueSubscriptions,
+  dueActivations,
   addJobIfAbsent,
   duePeriodCloses,
   pruneIdempotencyKeys,
@@ -65,8 +65,8 @@ describe('due_period_closes (LLD 4 §4.1)', () => {
   });
 });
 
-describe('activate_due_subscriptions (BR-40)', () => {
-  it('activates pending subscriptions whose start has arrived', async () => {
+describe('due_activations (BR-40)', () => {
+  it('lists pending subscriptions whose start has arrived, across tenants', async () => {
     const { rows } = await t.admin.query<{ id: string }>(
       `WITH c AS (INSERT INTO customers (tenant_id, external_id, name)
                   VALUES ($1, 'later', 'Later') RETURNING id)
@@ -77,14 +77,18 @@ describe('activate_due_subscriptions (BR-40)', () => {
       [a.tenantId, a.planVersionId],
     );
     const before = new Date('2027-02-10T11:59:59Z');
-    expect(await t.db.withSystemTx((tx) => activateDueSubscriptions(tx, before))).toBe(0);
+    expect(await t.db.withSystemTx((tx) => dueActivations(tx, before))).toEqual([]);
     const at = new Date('2027-02-10T12:00:00Z');
-    expect(await t.db.withSystemTx((tx) => activateDueSubscriptions(tx, at))).toBe(1);
+    expect(await t.db.withSystemTx((tx) => dueActivations(tx, at))).toEqual([
+      { tenantId: a.tenantId, subscriptionId: rows[0]?.id },
+    ]);
+    // A read only: the activation itself happens in the tenant's transaction.
     const status = await t.admin.query<{ status: string }>(
       'SELECT status FROM subscriptions WHERE id = $1',
       [rows[0]?.id],
     );
-    expect(status.rows[0]?.status).toBe('active');
+    expect(status.rows[0]?.status).toBe('pending');
+    await t.admin.query('DELETE FROM subscriptions WHERE id = $1', [rows[0]?.id]);
   });
 });
 

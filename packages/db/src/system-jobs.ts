@@ -1,7 +1,7 @@
 /**
  * The worker's cross-tenant side (ADR-020, LLD 4 §4.1). Every function here takes a transaction
  * opened by `withSystemTx` (meterline_system), which reaches tenant rows only through the
- * SECURITY DEFINER functions of migration 0014 and queues jobs directly in graphile-worker.
+ * SECURITY DEFINER functions of migrations 0014 and 0016 and queues jobs directly in graphile-worker.
  */
 import type { Tx } from './tx.ts';
 
@@ -30,12 +30,31 @@ export async function duePeriodCloses(tx: Tx, now: Date): Promise<DueClose[]> {
   }));
 }
 
-/** BR-40: pending subscriptions whose start has arrived become active. Returns how many. */
-export async function activateDueSubscriptions(tx: Tx, now: Date): Promise<number> {
-  const { rows } = await tx.query<{ n: number }>('SELECT activate_due_subscriptions($1) AS n', [
-    now,
-  ]);
-  return rows[0]?.n ?? 0;
+/**
+ * BR-40: pending subscriptions whose start has arrived. Each is activated in its own tenant
+ * transaction, with its subscription.started webhook (ADR-022).
+ */
+export async function dueActivations(
+  tx: Tx,
+  now: Date,
+): Promise<{ tenantId: string; subscriptionId: string }[]> {
+  const { rows } = await tx.query<{ tenant_id: string; subscription_id: string }>(
+    'SELECT tenant_id, subscription_id FROM due_activations($1)',
+    [now],
+  );
+  return rows.map((row) => ({ tenantId: row.tenant_id, subscriptionId: row.subscription_id }));
+}
+
+/** LLD 5 §B.6: disables endpoints failing for 5 days; returns those disabled. */
+export async function disableFailingEndpoints(
+  tx: Tx,
+  now: Date,
+): Promise<{ tenantId: string; endpointId: string }[]> {
+  const { rows } = await tx.query<{ tenant_id: string; endpoint_id: string }>(
+    'SELECT tenant_id, endpoint_id FROM disable_failing_endpoints($1)',
+    [now],
+  );
+  return rows.map((row) => ({ tenantId: row.tenant_id, endpointId: row.endpoint_id }));
 }
 
 /** LLD 6 §1: deletes Idempotency-Key rows created before `before`. Returns how many. */

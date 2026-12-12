@@ -59,6 +59,15 @@ async function jobsFor(subscriptionId: string): Promise<QueuedJob[]> {
 
 const HOUR = 3_600_000;
 
+/** Webhook messages about an object, oldest first (LLD 5 §B.1). */
+async function messageTypes(objectId: string): Promise<string[]> {
+  const { rows } = await api.t.admin.query<{ type: string }>(
+    `SELECT type FROM webhook_messages WHERE payload -> 'data' ->> 'id' = $1 ORDER BY id`,
+    [objectId],
+  );
+  return rows.map((r) => r.type);
+}
+
 describe('POST /v1/subscriptions (FR-SUB-01..03)', () => {
   it('starts now: active, anchored on today (UTC), first period up to the next anchor', async () => {
     const before = Date.now();
@@ -86,6 +95,7 @@ describe('POST /v1/subscriptions (FR-SUB-01..03)', () => {
       [sub.id],
     );
     expect(rows).toHaveLength(1);
+    expect(await messageTypes(sub.id)).toEqual(['subscription.started']);
   });
 
   it('starts later: pending until its start', async () => {
@@ -98,6 +108,8 @@ describe('POST /v1/subscriptions (FR-SUB-01..03)', () => {
     });
     expect(res.statusCode).toBe(201);
     expect(res.json<SubscriptionBody>()).toMatchObject({ status: 'pending', started_at: start });
+    // Started when the worker activates it, not now.
+    expect(await messageTypes(res.json<SubscriptionBody>().id)).toEqual([]);
   });
 
   it('refuses a second live subscription, an archived customer, a past start and unknown plans', async () => {
@@ -187,6 +199,7 @@ describe('POST /v1/subscriptions/{id}/terminate (FR-SUB-04, LLD 4 §4.3)', () =>
     });
     // The seed tenant's grace window is the default 24 h (BR-50).
     expect(jobs[0]?.run_at.getTime()).toBe(end + 24 * HOUR);
+    expect(await messageTypes(sub.id)).toEqual(['subscription.started', 'subscription.terminated']);
 
     const again = await post(`/v1/subscriptions/${sub.id}/terminate`, a.adminKey, { when: 'now' });
     expect(again.statusCode).toBe(409);

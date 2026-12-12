@@ -59,7 +59,7 @@ describe('enqueue_job: the transactional outbox (ADR-007)', () => {
     const before = (await jobs()).length;
     await expect(
       t.db.withTenantTx(a.tenantId, async (tx) => {
-        await enqueueJob(tx, { task: 'emit_webhook', payload: { tenantId: a.tenantId } });
+        await enqueueJob(tx, { task: 'deliver_webhook', payload: { tenantId: a.tenantId } });
         throw new Error('the state change failed');
       }),
     ).rejects.toThrow('the state change failed');

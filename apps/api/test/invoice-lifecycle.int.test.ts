@@ -67,6 +67,15 @@ async function jobKeys(invoiceId: string): Promise<string[]> {
   return rows.map((r) => r.key);
 }
 
+/** The webhook messages written for an object (LLD 5 §B.1), oldest first. */
+async function messageTypes(objectId: string): Promise<string[]> {
+  const { rows } = await api.t.admin.query<{ type: string }>(
+    `SELECT type FROM webhook_messages WHERE payload -> 'data' ->> 'id' = $1 ORDER BY id`,
+    [objectId],
+  );
+  return rows.map((r) => r.type);
+}
+
 function post(url: string, body: unknown, token = a.adminKey, headers = {}) {
   return api.request('POST', url, { token, body, headers });
 }
@@ -90,7 +99,8 @@ describe('POST /v1/invoices/{id}/void (FR-INV-09)', () => {
       void_reason: 'Wrong customer',
     });
     expect(res.json<InvoiceBody>().voided_at).not.toBeNull();
-    expect(await jobKeys(id)).toEqual([`${a.tenantId}:emit:invoice.voided:${id}`]);
+    expect(await jobKeys(id)).toEqual([]);
+    expect(await messageTypes(id)).toEqual(['invoice.voided']);
     const audit = await api.t.admin.query(
       `SELECT action, before, after FROM audit_log WHERE target_id = $1`,
       [id],
@@ -138,7 +148,8 @@ describe('POST /v1/invoices/{id}/mark-paid (FR-PAY-05)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json<InvoiceBody>().status).toBe('paid');
     expect(res.json<InvoiceBody>().paid_at).not.toBeNull();
-    expect(await jobKeys(id)).toEqual([`${a.tenantId}:emit:invoice.paid:${id}`]);
+    expect(await jobKeys(id)).toEqual([]);
+    expect(await messageTypes(id)).toEqual(['invoice.paid']);
   });
 
   it('refuses an invoice that is already paid or voided', async () => {
@@ -192,7 +203,7 @@ describe('POST /v1/invoices/{id}/credit-notes (FR-INV-08)', () => {
       code: 'credit_exceeds_invoice',
       errors: [{ pointer: '/amount_cents' }],
     });
-    expect(await jobKeys(note.id)).toEqual([`${a.tenantId}:emit:credit_note.created:${note.id}`]);
+    expect(await messageTypes(note.id)).toEqual(['credit_note.created']);
   });
 
   it('refuses draft and voided invoices', async () => {

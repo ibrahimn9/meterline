@@ -85,6 +85,19 @@ async function jobsFor(invoiceId: string) {
   return rows;
 }
 
+async function messagesFor(objectId: string) {
+  const { rows } = await h.t.admin.query<{ type: string; payload: string }>(
+    `SELECT type, payload::text AS payload FROM webhook_messages
+     WHERE payload -> 'data' ->> 'id' = $1 ORDER BY id`,
+    [objectId],
+  );
+  return rows.map((row) => ({
+    type: row.type,
+    payload: JSON.parse(row.payload) as unknown,
+    text: row.payload,
+  }));
+}
+
 describe('the offset barrier (LLD 3 §4)', () => {
   it('waits until 10 s after the grace window', async () => {
     h.setNow('2026-12-11T00:00:09.999Z');
@@ -173,15 +186,16 @@ describe('close_period (LLD 4 §4.2)', () => {
     });
   });
 
-  it('queues the webhooks and the charge in the same transaction (ADR-007)', async () => {
+  it('writes the webhooks and queues the charge in the same transaction (ADR-007, ADR-022)', async () => {
     const jobs = await jobsFor(first);
     expect(jobs.map((j) => [j.task, j.key])).toEqual([
-      ['emit_webhook', `${acme.tenantId}:emit:invoice.created:${first}`],
-      ['emit_webhook', `${acme.tenantId}:emit:invoice.finalized:${first}`],
       ['charge_invoice', `${acme.tenantId}:charge:${first}`],
     ]);
-    expect(jobs[1]?.payload).toEqual({
-      tenantId: acme.tenantId,
+    const messages = await messagesFor(first);
+    expect(messages.map((m) => m.type)).toEqual(['invoice.created', 'invoice.finalized']);
+    // Cents are an exact JSON integer in the stored body (LLD 5 §B.2).
+    expect(messages[1]?.text).toContain('"total_cents": 8450');
+    expect(messages[1]?.payload).toEqual({
       type: 'invoice.finalized',
       timestamp: '2026-12-11T00:01:10.000Z',
       data: {
@@ -190,13 +204,13 @@ describe('close_period (LLD 4 §4.2)', () => {
         number: 'ACME-2026-000001',
         customer_external_id: 'acme-prod',
         status: 'finalized',
-        total_cents: '8450',
+        total_cents: 8450,
         currency: 'EUR',
         period_start: P1,
         period_end: P2,
       },
     });
-    expect(jobs[2]?.payload).toEqual({ tenantId: acme.tenantId, invoiceId: first, attempt: 1 });
+    expect(jobs[0]?.payload).toEqual({ tenantId: acme.tenantId, invoiceId: first, attempt: 1 });
   });
 
   it('records a snapshot, an audit entry, and drops the acceptance cache', async () => {
@@ -284,12 +298,12 @@ describe('close_period (LLD 4 §4.2)', () => {
       ['usage', '0.000000000000', '0'],
       ['adjustment', '-200.000000000000', '-10000'],
     ]);
-    expect((await jobsFor(third)).map((j) => j.task)).toEqual([
-      'emit_webhook',
-      'emit_webhook',
-      'emit_webhook',
+    expect(await jobsFor(third)).toEqual([]);
+    expect((await messagesFor(third)).map((m) => m.type)).toEqual([
+      'invoice.created',
+      'invoice.finalized',
+      'invoice.paid',
     ]);
-    expect((await jobsFor(third))[2]?.key).toBe(`${acme.tenantId}:emit:invoice.paid:${third}`);
   });
 
   it('carries the credit to the next invoice and ends a terminating subscription', async () => {
@@ -323,6 +337,11 @@ describe('close_period (LLD 4 §4.2)', () => {
       acme.subscriptionId,
     ]);
     expect(audit.rows).toEqual([{ action: 'subscription.terminated' }]);
+    const messages = await messagesFor(acme.subscriptionId);
+    expect(messages.map((m) => m.type)).toEqual(['subscription.terminated']);
+    expect(messages[0]?.payload).toMatchObject({
+      data: { object: 'subscription', status: 'terminated', terminated_at: P5 },
+    });
   });
 
   it('skips a payload for a period that is not current', async () => {

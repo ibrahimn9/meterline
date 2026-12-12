@@ -59,4 +59,29 @@ describe('the worker process (ADR-007, LLD 4 §4.1)', () => {
     );
     expect(rows[0]?.n).toBe(0);
   });
+
+  it('activates a subscription whose start arrived, with its webhook (BR-40, ADR-022)', async () => {
+    const { rows } = await h.t.admin.query<{ id: string }>(
+      `WITH c AS (INSERT INTO customers (tenant_id, external_id, name)
+                  VALUES ($1, 'starts-later', 'Starts later') RETURNING id)
+       INSERT INTO subscriptions (tenant_id, customer_id, plan_version_id, status, started_at,
+                                  anchor_day, current_period_start, current_period_end)
+       SELECT $1, c.id, (SELECT plan_version_id FROM subscriptions WHERE id = $2), 'pending', '2027-02-10T12:00:00Z', 10, '2027-02-10T12:00:00Z',
+              '2027-03-10' FROM c RETURNING id`,
+      [initech.tenantId, initech.subscriptionId],
+    );
+    const id = rows[0]?.id ?? '';
+    const early = new Date('2027-02-10T11:59:59Z');
+    expect((await schedulePeriodCloses(h.t.db, early)).activated).toBe(0);
+    const at = new Date('2027-02-10T12:00:00Z');
+    expect((await schedulePeriodCloses(h.t.db, at)).activated).toBe(1);
+    expect((await schedulePeriodCloses(h.t.db, at)).activated).toBe(0);
+    const state = await h.t.admin.query<{ status: string; type: string | null }>(
+      `SELECT s.status, m.type FROM subscriptions s
+       LEFT JOIN webhook_messages m ON m.payload -> 'data' ->> 'id' = s.id::text
+       WHERE s.id = $1`,
+      [id],
+    );
+    expect(state.rows).toEqual([{ status: 'active', type: 'subscription.started' }]);
+  });
 });

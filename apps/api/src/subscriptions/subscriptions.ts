@@ -6,7 +6,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { Controller, Get, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { createSubscriptionSchema, terminateSubscriptionSchema } from '@meterline/contracts';
+import {
+  createSubscriptionSchema,
+  subscriptionEvent,
+  terminateSubscriptionSchema,
+} from '@meterline/contracts';
 import {
   billingQueue,
   createSubscription,
@@ -28,6 +32,7 @@ import { AdminKeyGuard, WIRED } from '../http/guard.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
 import { parseCustomerRef } from '../usage/usage.ts';
+import { emitEvent } from '../webhooks/emit.ts';
 import type { WiredApi } from '../wire.ts';
 
 /** Clock skew allowed for a start "now" computed on the caller's machine. */
@@ -187,6 +192,13 @@ export class SubscriptionsController {
         currentPeriodEnd: new Date(period.end),
       });
       await this.audit(req, tx, 'subscription.created', null, subscription);
+      if (subscription.status === 'active') {
+        await emitEvent(
+          tx,
+          tenantId,
+          subscriptionEvent('subscription.started', new Date(nowMs), subscription),
+        );
+      }
       changed.push(customer.externalId);
       return { status: 201, body: JSON.stringify(renderSubscription(subscription)) };
     });
@@ -243,6 +255,7 @@ export class SubscriptionsController {
           terminatedAt: now,
         });
         await this.audit(req, tx, 'subscription.terminated', before, after);
+        await emitEvent(tx, tenantId, subscriptionEvent('subscription.terminated', now, after));
       } else {
         after = await updateSubscription(tx, tenantId, before.id, {
           status: 'terminated',
@@ -253,6 +266,7 @@ export class SubscriptionsController {
         const grace = await tenantGraceHours(tx, tenantId);
         await queueClose(tx, tenantId, after, new Date(now.getTime() + grace * HOUR_MS));
         await this.audit(req, tx, 'subscription.terminated', before, after);
+        await emitEvent(tx, tenantId, subscriptionEvent('subscription.terminated', now, after));
       }
       changed.push(after.customerExternalId);
       return { status: 200, body: JSON.stringify(renderSubscription(after)) };

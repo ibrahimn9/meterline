@@ -1,12 +1,12 @@
 /**
  * The transactional outbox (ADR-007): a job enqueued here commits or rolls back with the tenant
- * transaction it runs in. Only the tasks enqueue_job (migration 0013) allows can be queued, and
+ * transaction it runs in. Only the tasks enqueue_job (migration 0016) allows can be queued, and
  * every payload carries its tenant.
  */
 import type { Tx } from './tx.ts';
 
 export type TenantJobTask =
-  'close_period' | 'charge_invoice' | 'emit_webhook' | 'sync_stripe_customer';
+  'close_period' | 'charge_invoice' | 'deliver_webhook' | 'sync_stripe_customer';
 
 export interface JobRequest {
   task: TenantJobTask;

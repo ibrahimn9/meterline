@@ -4,11 +4,12 @@
  * the subscription's next period and the follow-up jobs in one tenant transaction.
  */
 import { queryAggregate } from '@meterline/clickhouse';
-import { invoiceEvent } from '@meterline/contracts';
+import { invoiceEvent, subscriptionEvent, webhookBody } from '@meterline/contracts';
 import type { ClickHouseClient } from '@meterline/clickhouse';
 import {
   allocateInvoiceNumber,
   carriedCredits,
+  emitWebhook,
   enqueueJob,
   finalizeInvoice,
   findPeriodInvoice,
@@ -516,6 +517,8 @@ async function persist(
         after: { status: after.status, terminated_at: after.terminatedAt?.toISOString() },
         requestId: null,
       });
+      const event = subscriptionEvent('subscription.terminated', closedAt, after);
+      await emitWebhook(tx, tenantId, event.type, webhookBody(event));
     }
   }
 
@@ -530,12 +533,10 @@ async function persist(
     periodStart,
     periodEnd: new Date(period.end),
   };
-  const emit = (type: 'invoice.created' | 'invoice.finalized' | 'invoice.paid') =>
-    enqueueJob(tx, {
-      task: 'emit_webhook',
-      payload: { tenantId, ...invoiceEvent(type, closedAt, source) },
-      jobKey: `emit:${type}:${invoiceId}`,
-    });
+  const emit = async (type: 'invoice.created' | 'invoice.finalized' | 'invoice.paid') => {
+    const event = invoiceEvent(type, closedAt, source);
+    await emitWebhook(tx, tenantId, event.type, webhookBody(event));
+  };
   await emit('invoice.created');
   await emit('invoice.finalized');
   if (paid) {
