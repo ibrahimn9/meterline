@@ -8,6 +8,11 @@ if [ ! -f .env ]; then
   echo "Created infra/compose/.env from .env.example"
 fi
 
+# STACK_LIMITS=vps lays the HLD §5 load-test memory limits over the dev ones (vps-limits.yml).
+if [ "${STACK_LIMITS:-dev}" = vps ]; then
+  export COMPOSE_FILE=docker-compose.yml:vps-limits.yml
+fi
+
 case "${1:-}" in
   up)
     docker compose up -d --wait postgres clickhouse redpanda redis

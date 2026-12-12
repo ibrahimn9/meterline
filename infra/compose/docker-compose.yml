@@ -1,5 +1,5 @@
-# Meterline dev stack. Memory limits are the laptop-sized version of HLD §5;
-# the VPS limits (demo / loadtest profiles) come with the deployment milestone.
+# Meterline dev stack. Memory limits are the laptop-sized version of HLD §5; vps-limits.yml
+# (STACK_LIMITS=vps pnpm stack:up) raises them to the HLD §5 load-test limits for load tests.
 name: meterline
 
 services:
@@ -30,6 +30,7 @@ services:
     volumes:
       - ch-data:/var/lib/clickhouse
       - ../clickhouse/config.d/memory.xml:/etc/clickhouse-server/config.d/meterline-memory.xml:ro
+      - ../clickhouse/config.d/system-logs.xml:/etc/clickhouse-server/config.d/meterline-system-logs.xml:ro
       - ../clickhouse/init:/docker-entrypoint-initdb.d:ro
       - ../clickhouse/schema:/meterline-schema:ro
     ulimits:

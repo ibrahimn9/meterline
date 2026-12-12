@@ -1,0 +1,7 @@
+<!-- HLD §5 memory budget: the container is limited to 2.5 GB (infra/compose/vps-limits.yml). -->
+<clickhouse>
+    <max_server_memory_usage>2100000000</max_server_memory_usage>
+    <mark_cache_size>402653184</mark_cache_size>
+    <index_mark_cache_size>134217728</index_mark_cache_size>
+    <uncompressed_cache_size>134217728</uncompressed_cache_size>
+</clickhouse>

@@ -1,0 +1,34 @@
+# The HLD §5 memory limits and settings of the VPS load-test profile, laid over the dev stack so
+# load tests on the laptop run with the memory the VPS gives each store:
+#   STACK_LIMITS=vps pnpm stack:up
+services:
+  postgres:
+    command: ['postgres', '-c', 'shared_buffers=384MB', '-c', 'max_connections=100']
+    mem_limit: 1536m
+
+  clickhouse:
+    volumes:
+      - ../clickhouse/config.d/memory-vps.xml:/etc/clickhouse-server/config.d/meterline-memory.xml:ro
+    mem_limit: 2560m
+
+  redpanda:
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${REDPANDA_KAFKA_PORT:-19092}
+      - --set
+      - redpanda.auto_create_topics_enabled=false
+      - --default-log-level=warn
+    mem_limit: 1536m
+
+  redis:
+    command:
+      ['redis-server', '--maxmemory', '200mb', '--maxmemory-policy', 'allkeys-lru', '--save', '']
+    mem_limit: 256m

@@ -131,6 +131,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Dependency audit (fails on high/critical) | `pnpm audit:deps` |
 | Everything CI runs, in CI order | `pnpm ci:local` |
 | Dev stack up / down (creates `infra/compose/.env` from `.env.example` on first run) | `pnpm stack:up` / `pnpm stack:down` |
+| Dev stack with the HLD §5 load-test memory limits of the VPS (for load tests; plain `stack:up` goes back to the dev limits) | `STACK_LIMITS=vps pnpm stack:up` |
 | DB migrations against the dev stack (reads `infra/compose/.env`) | `pnpm db:migrate` |
 
 One test file: `pnpm exec vitest run --project unit <path>` (or `--project integration`).
