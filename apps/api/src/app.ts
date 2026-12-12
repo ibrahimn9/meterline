@@ -12,6 +12,7 @@ import type { Logger } from '@meterline/observability';
 
 import { renderLookup } from './events/event-lookup.ts';
 import { MetricsController } from './catalog/metrics.ts';
+import { UsageController } from './usage/usage.ts';
 import { keyOf } from './http/context.ts';
 import { AdminKeyGuard, WIRED } from './http/guard.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
@@ -106,7 +107,7 @@ export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
   });
   const app = await NestFactory.create(
     {
-      controllers: [EventsController, MetricsController, HealthController],
+      controllers: [EventsController, MetricsController, UsageController, HealthController],
       providers: [{ provide: WIRED, useValue: wired }],
     },
     // The router's default refuses parameters over 100 characters before any guard runs; ids go

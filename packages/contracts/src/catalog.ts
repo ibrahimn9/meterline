@@ -9,7 +9,8 @@ import { metricCodeSchema } from './events.ts';
 
 export const AGGREGATIONS = ['count', 'sum', 'max', 'unique_count'] as const;
 
-const propertyNameSchema = z
+/** An event property name a metric aggregates, filters or groups by (LLD 1 §3.3). */
+export const propertyNameSchema = z
   .string()
   .regex(/^[A-Za-z0-9_]{1,64}$/, 'must match ^[A-Za-z0-9_]{1,64}$');
 

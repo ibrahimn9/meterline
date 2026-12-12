@@ -38,5 +38,6 @@ export {
   metricDefinitionSchema,
   metricFilterSchema,
   PAGE_LIMITS,
+  propertyNameSchema,
 } from './catalog.ts';
 export type { CreateMetricRequest, MetricDefinitionRequest } from './catalog.ts';

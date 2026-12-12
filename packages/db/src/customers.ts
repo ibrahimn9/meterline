@@ -68,3 +68,32 @@ export async function loadTenantLimits(
   if (!row) throw new Error('tenant not visible in this transaction');
   return { ratePerSecond: row.ingest_rate_per_s, burst: row.ingest_burst };
 }
+
+/** A customer in an API path: its id, or `ext:{external_id}` (LLD 6 §1). */
+export type CustomerRef = { id: string } | { externalId: string };
+
+export interface CustomerSummary {
+  id: string;
+  externalId: string;
+  status: 'active' | 'archived';
+}
+
+/** Inside withTenantTx; null when the tenant has no such customer (the API answers 404). */
+export async function findCustomer(
+  tx: Tx,
+  tenantId: string,
+  ref: CustomerRef,
+): Promise<CustomerSummary | null> {
+  const byId = 'id' in ref;
+  const { rows } = await tx.query<{
+    id: string;
+    external_id: string;
+    status: 'active' | 'archived';
+  }>(
+    `SELECT id, external_id, status FROM customers
+     WHERE tenant_id = $1 AND ${byId ? 'id = $2::uuid' : 'external_id = $2'}`,
+    [tenantId, byId ? ref.id : ref.externalId],
+  );
+  const row = rows[0];
+  return row ? { id: row.id, externalId: row.external_id, status: row.status } : null;
+}

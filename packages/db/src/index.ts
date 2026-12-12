@@ -5,8 +5,8 @@ export type { MigrateOptions, MigrateResult } from './migrate.ts';
 export { findRegistryEntry, registerEvents, txnKey } from './registry.ts';
 export type { RegistryEntry, RegistryOutcome, RegistryRecord } from './registry.ts';
 export { advanceWatermark, readWatermarks } from './watermarks.ts';
-export { loadCustomerAcceptance, loadTenantLimits } from './customers.ts';
-export type { CustomerAcceptance } from './customers.ts';
+export { findCustomer, loadCustomerAcceptance, loadTenantLimits } from './customers.ts';
+export type { CustomerAcceptance, CustomerRef, CustomerSummary } from './customers.ts';
 export { allocateInvoiceNumber, InvoiceNumberExhaustedError } from './numbering.ts';
 export type { InvoiceNumberRequest } from './numbering.ts';
 export {
