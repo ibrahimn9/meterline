@@ -9,7 +9,7 @@ The design was researched and decided before any code was written. Do not re-des
 Order of authority (higher wins when two documents disagree):
 
 1. Ibrahim's instructions in the current session.
-2. `system-design/01-architecture/adr/` (ADR-001 … ADR-020): decisions and their reasons.
+2. `system-design/01-architecture/adr/` (ADR-001 … ADR-021): decisions and their reasons.
 3. `system-design/03-lld/`: exact schemas, algorithms, API contract.
 4. `system-design/04-technical-specification/technical-specification.md`: stack, repo layout, conventions, testing, CI/CD.
 5. `system-design/02-hld/hld.md` and `01-architecture/architecture-overview.md`.

@@ -5,18 +5,45 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { Controller, Get, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
-import { findCustomer, getInvoice, invoiceLines, listInvoices } from '@meterline/db';
-import type { InvoiceLineRecord, InvoiceRecord, InvoiceStatus } from '@meterline/db';
+import { Controller, Get, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  createCreditNoteSchema,
+  creditNoteEvent,
+  invoiceEvent,
+  markInvoicePaidSchema,
+  voidInvoiceSchema,
+} from '@meterline/contracts';
+import {
+  allocateCreditNoteNumber,
+  cancelJob,
+  createCreditNote,
+  enqueueJob,
+  findCustomer,
+  getInvoice,
+  invoiceLines,
+  listInvoices,
+  markInvoicePaid,
+  recordAudit,
+  tenantBillingSettings,
+  voidInvoice,
+} from '@meterline/db';
+import type {
+  CreditNoteRecord,
+  InvoiceLineRecord,
+  InvoiceRecord,
+  InvoiceStatus,
+  Tx,
+} from '@meterline/db';
 import { decimal, fromMinorUnits, toDecimalString } from '@meterline/domain';
 import type { Cents } from '@meterline/domain';
 
-import { keyOf } from '../http/context.ts';
+import { parseBody, readJsonBody } from '../http/body.ts';
+import { keyOf, requestIdOf } from '../http/context.ts';
 import { AdminKeyGuard, WIRED } from '../http/guard.ts';
 import { stringifyExact } from '../http/json.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
-import { sendJson } from '../http/write.ts';
+import { runWrite, sendJson } from '../http/write.ts';
 import { instantOf, parseCustomerRef } from '../usage/usage.ts';
 import type { WiredApi } from '../wire.ts';
 
@@ -89,6 +116,35 @@ export function renderLine(line: InvoiceLineRecord) {
     amount: euros(line.amountCents),
     adjusts_period_start: line.adjustsPeriodStart?.toISOString() ?? null,
     adjusts_invoice_id: line.adjustsInvoiceId,
+  };
+}
+
+export function renderCreditNote(note: CreditNoteRecord) {
+  return {
+    id: note.id,
+    number: note.number,
+    invoice_id: note.invoiceId,
+    amount_cents: note.amountCents,
+    amount: euros(note.amountCents),
+    reason: note.reason,
+    created_at: note.createdAt.toISOString(),
+  };
+}
+
+/** Unpaid and finalized: the states a void or a manual payment applies to (LLD 4 §9). */
+const UNPAID: readonly InvoiceStatus[] = ['finalized', 'payment_failed'];
+const CREDITABLE: readonly InvoiceStatus[] = ['finalized', 'payment_failed', 'paid'];
+
+function eventSource(invoice: InvoiceRecord, status: InvoiceStatus) {
+  return {
+    id: invoice.id,
+    number: invoice.number,
+    customerExternalId: invoice.customerExternalId,
+    status,
+    totalCents: invoice.totalCents,
+    currency: invoice.currency,
+    periodStart: invoice.periodStart,
+    periodEnd: invoice.periodEnd,
   };
 }
 
@@ -182,5 +238,195 @@ export class InvoicesController {
       ...(found.lines === null ? {} : { lines: found.lines.map(renderLine) }),
     };
     sendJson(res, { status: 200, body: stringifyExact(body) });
+  }
+
+  /** The invoice, locked for the rest of the transaction; a 404 when the tenant has none. */
+  private async locked(tx: Tx, tenantId: string, id: string): Promise<InvoiceRecord> {
+    const invoice = UUID.test(id) ? await getInvoice(tx, tenantId, id, { forUpdate: true }) : null;
+    if (invoice === null) throw invoiceNotFound(id);
+    return invoice;
+  }
+
+  private audit(
+    req: IncomingMessage,
+    tx: Tx,
+    action: string,
+    target: { type: string; id: string },
+    before: unknown,
+    after: unknown,
+  ) {
+    const { tenantId, keyId } = keyOf(req);
+    return recordAudit(tx, tenantId, {
+      actorType: 'api_key',
+      actorId: keyId,
+      action,
+      targetType: target.type,
+      targetId: target.id,
+      before,
+      after,
+      requestId: requestIdOf(req),
+    });
+  }
+
+  /**
+   * FR-INV-09, BR-56: an unpaid finalized invoice becomes voided and keeps its number; its
+   * pending charge is cancelled and invoice.voided is queued (LLD 4 §9).
+   */
+  @Post(':id/void')
+  async void(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const body = await readJsonBody(req);
+    const { reason } = parseBody(voidInvoiceSchema, body.value);
+    const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
+      const before = await this.locked(tx, tenantId, id);
+      if (!UNPAID.includes(before.status)) {
+        throw new ApiProblem(
+          'invoice_not_voidable',
+          `the invoice is ${before.status}; only finalized or payment_failed invoices can be voided`,
+        );
+      }
+      const at = new Date(this.wired.clock.nowMs());
+      await voidInvoice(tx, tenantId, before.id, { reason, at });
+      await cancelJob(tx, `charge:${before.id}`);
+      await enqueueJob(tx, {
+        task: 'emit_webhook',
+        payload: { tenantId, ...invoiceEvent('invoice.voided', at, eventSource(before, 'voided')) },
+        jobKey: `emit:invoice.voided:${before.id}`,
+      });
+      await this.audit(
+        req,
+        tx,
+        'invoice.voided',
+        { type: 'invoice', id: before.id },
+        { status: before.status },
+        { status: 'voided', reason },
+      );
+      const after = await getInvoice(tx, tenantId, before.id);
+      if (after === null) throw invoiceNotFound(id);
+      return { status: 200, body: stringifyExact(renderInvoice(after)) };
+    });
+    sendJson(res, response);
+  }
+
+  /** FR-PAY-05: paid outside Stripe; the pending charge is cancelled and invoice.paid queued. */
+  @Post(':id/mark-paid')
+  async markPaid(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const body = await readJsonBody(req);
+    const { note } = parseBody(markInvoicePaidSchema, body.value);
+    const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
+      const before = await this.locked(tx, tenantId, id);
+      if (!UNPAID.includes(before.status)) {
+        throw new ApiProblem(
+          'invoice_not_payable',
+          `the invoice is ${before.status}; only finalized or payment_failed invoices can be marked paid`,
+        );
+      }
+      const at = new Date(this.wired.clock.nowMs());
+      await markInvoicePaid(tx, tenantId, before.id, at);
+      await cancelJob(tx, `charge:${before.id}`);
+      await enqueueJob(tx, {
+        task: 'emit_webhook',
+        payload: { tenantId, ...invoiceEvent('invoice.paid', at, eventSource(before, 'paid')) },
+        jobKey: `emit:invoice.paid:${before.id}`,
+      });
+      await this.audit(
+        req,
+        tx,
+        'invoice.marked_paid',
+        { type: 'invoice', id: before.id },
+        { status: before.status },
+        { status: 'paid', note },
+      );
+      const after = await getInvoice(tx, tenantId, before.id);
+      if (after === null) throw invoiceNotFound(id);
+      return { status: 200, body: stringifyExact(renderInvoice(after)) };
+    });
+    sendJson(res, response);
+  }
+
+  /**
+   * FR-INV-08, BR-55: a credit note of at most the total minus earlier credit notes, numbered
+   * <PREFIX>-CN-<YYYY>-<NNNNNN>. A paid invoice gets no Stripe refund in v1 (LLD 4 §9).
+   */
+  @Post(':id/credit-notes')
+  async creditNote(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const body = await readJsonBody(req);
+    const input = parseBody(createCreditNoteSchema, body.value);
+    const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
+      const invoice = await this.locked(tx, tenantId, id);
+      if (!CREDITABLE.includes(invoice.status)) {
+        throw new ApiProblem(
+          'invoice_not_creditable',
+          `the invoice is ${invoice.status}; credit notes need a finalized, payment_failed or paid invoice`,
+        );
+      }
+      const remaining = invoice.totalCents - invoice.creditedCents;
+      if (input.amountCents > remaining) {
+        throw new ApiProblem(
+          'credit_exceeds_invoice',
+          `at most ${remaining.toString()} cents can still be credited on this invoice`,
+          [{ pointer: '/amount_cents', message: 'exceeds the total minus earlier credit notes' }],
+        );
+      }
+      const settings = await tenantBillingSettings(tx, tenantId);
+      if (settings === null) throw invoiceNotFound(id);
+      const at = new Date(this.wired.clock.nowMs());
+      const number = await allocateCreditNoteNumber(tx, {
+        tenantId,
+        prefix: settings.prefix,
+        year: at.getUTCFullYear(),
+      });
+      const note = await createCreditNote(tx, tenantId, {
+        invoiceId: invoice.id,
+        number,
+        amountCents: input.amountCents,
+        reason: input.reason,
+      });
+      await enqueueJob(tx, {
+        task: 'emit_webhook',
+        payload: {
+          tenantId,
+          ...creditNoteEvent(at, {
+            id: note.id,
+            number,
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.number,
+            customerExternalId: invoice.customerExternalId,
+            amountCents: note.amountCents,
+            currency: invoice.currency,
+            reason: note.reason,
+          }),
+        },
+        jobKey: `emit:credit_note.created:${note.id}`,
+      });
+      await this.audit(
+        req,
+        tx,
+        'credit_note.created',
+        { type: 'invoice', id: invoice.id },
+        { credited_cents: invoice.creditedCents.toString() },
+        {
+          credited_cents: (invoice.creditedCents + note.amountCents).toString(),
+          credit_note: number,
+          reason: note.reason,
+        },
+      );
+      return { status: 201, body: stringifyExact(renderCreditNote(note)) };
+    });
+    sendJson(res, response);
   }
 }

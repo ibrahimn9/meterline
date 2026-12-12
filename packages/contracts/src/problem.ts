@@ -65,6 +65,15 @@ export const API_ERRORS = {
   subscription_not_active: { status: 409, title: 'Subscription has no running period' },
   subscription_terminated: { status: 409, title: 'Subscription is terminated' },
   live_mode: { status: 409, title: 'Only available with Stripe test keys' },
+  invoice_not_voidable: { status: 409, title: 'Only an unpaid finalized invoice can be voided' },
+  invoice_not_payable: {
+    status: 409,
+    title: 'Only an unpaid finalized invoice can be marked paid',
+  },
+  invoice_not_creditable: {
+    status: 409,
+    title: 'Credit notes need a finalized, payment_failed or paid invoice',
+  },
   payload_too_large: { status: 413, title: 'Request body is too large' },
   idempotency_key_reused: {
     status: 422,
@@ -72,6 +81,10 @@ export const API_ERRORS = {
   },
   invalid_charge_config: { status: 422, title: 'A charge breaks a pricing rule' },
   unknown_metric: { status: 422, title: 'A charge names a metric version that does not exist' },
+  credit_exceeds_invoice: {
+    status: 422,
+    title: 'Credit notes would exceed the invoice total',
+  },
   rate_limited: { status: 429, title: 'Rate limit exceeded' },
   internal_error: { status: 500, title: 'Internal error' },
   service_unavailable: { status: 503, title: 'Service temporarily unavailable' },

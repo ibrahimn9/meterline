@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { allocateInvoiceNumber } from '../src/index.ts';
+import { allocateCreditNoteNumber, allocateInvoiceNumber } from '../src/index.ts';
 import { seedTenant } from './seed.ts';
 import type { SeededTenant } from './seed.ts';
 import { createTestDatabase } from './support.ts';
@@ -33,6 +33,20 @@ describe('allocateInvoiceNumber (BR-54, LLD 4 §5)', () => {
     expect(await next(a, 2027)).toBe('ACME-2027-000002');
     expect(await next(a, 2028)).toBe('ACME-2028-000001');
     expect(await next(b, 2027)).toBe('GLOBEX-2027-000001');
+  });
+
+  it('numbers credit notes from a counter of their own (ADR-021)', async () => {
+    const credit = (year: number) =>
+      t.db.withTenantTx(a.tenantId, (tx) =>
+        allocateCreditNoteNumber(tx, { tenantId: a.tenantId, prefix: 'ACME', year }),
+      );
+    expect(await credit(2027)).toBe('ACME-CN-2027-000001');
+    expect(await credit(2027)).toBe('ACME-CN-2027-000002');
+    // The invoice counter of the same year is untouched.
+    const invoice = await t.db.withTenantTx(a.tenantId, (tx) =>
+      allocateInvoiceNumber(tx, { tenantId: a.tenantId, prefix: 'ACME', year: 2027 }),
+    );
+    expect(invoice).toBe('ACME-2027-000003');
   });
 
   it('is gapless and unique under concurrency, with rolled-back transactions', async () => {

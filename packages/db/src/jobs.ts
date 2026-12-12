@@ -35,3 +35,8 @@ export async function enqueueJob(tx: Tx, job: JobRequest): Promise<void> {
 export function billingQueue(tenantId: string): string {
   return `billing:${tenantId}`;
 }
+
+/** LLD 4 §9: removes this tenant's job with `jobKey` (tenant-prefixed by cancel_job, ADR-021). */
+export async function cancelJob(tx: Tx, jobKey: string): Promise<void> {
+  await tx.query('SELECT cancel_job($1)', [jobKey]);
+}

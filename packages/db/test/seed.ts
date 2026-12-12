@@ -106,7 +106,9 @@ export async function seedTenant(admin: pg.Client, prefix: string): Promise<Seed
     [t, finalizedInvoiceId, charge],
   );
   await admin.query(
-    `UPDATE invoices SET status = 'finalized', finalized_at = now() WHERE id = $1`,
+    // credited_cents counts the seeded credit note below (BR-55).
+    `UPDATE invoices SET status = 'finalized', finalized_at = now(), credited_cents = 100
+     WHERE id = $1`,
     [finalizedInvoiceId],
   );
   const draftInvoiceId = await invoice(null, '2026-11-01');
@@ -117,7 +119,8 @@ export async function seedTenant(admin: pg.Client, prefix: string): Promise<Seed
     [t, subscriptionId, charge, line],
   );
   await admin.query(
-    `INSERT INTO invoice_number_counters (tenant_id, year, last_value) VALUES ($1, 2026, 1)`,
+    `INSERT INTO invoice_number_counters (tenant_id, scope, year, last_value)
+     VALUES ($1, 'invoice', 2026, 1), ($1, 'credit_note', 2026, 1)`,
     [t],
   );
   await admin.query(

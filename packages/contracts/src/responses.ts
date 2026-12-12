@@ -308,4 +308,14 @@ export const invoiceResponse = z.object({
 
 export const invoiceListResponse = page(invoiceResponse);
 
+export const creditNoteResponse = z.object({
+  id: uuid,
+  number: z.string(),
+  invoice_id: uuid,
+  amount_cents: cents,
+  amount: money,
+  reason: z.string(),
+  created_at: iso,
+});
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

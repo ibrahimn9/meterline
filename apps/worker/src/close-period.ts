@@ -4,6 +4,7 @@
  * the subscription's next period and the follow-up jobs in one tenant transaction.
  */
 import { queryAggregate } from '@meterline/clickhouse';
+import { invoiceEvent } from '@meterline/contracts';
 import type { ClickHouseClient } from '@meterline/clickhouse';
 import {
   allocateInvoiceNumber,
@@ -430,40 +431,6 @@ export function lineRow(
   }
 }
 
-/**
- * LLD 5 §B.2: the thin event body, captured when the event happens. total_cents is a decimal
- * string here because job payloads are plain JSON; the emitter writes it as an exact integer.
- */
-function invoiceEvent(
-  type: string,
-  at: Date,
-  invoice: {
-    id: string;
-    number: string;
-    customerExternalId: string;
-    status: string;
-    totalCents: bigint;
-    currency: string;
-    period: Period;
-  },
-) {
-  return {
-    type,
-    timestamp: at.toISOString(),
-    data: {
-      id: invoice.id,
-      object: 'invoice',
-      number: invoice.number,
-      customer_external_id: invoice.customerExternalId,
-      status: invoice.status,
-      total_cents: invoice.totalCents.toString(),
-      currency: invoice.currency,
-      period_start: new Date(invoice.period.start).toISOString(),
-      period_end: new Date(invoice.period.end).toISOString(),
-    },
-  };
-}
-
 /** What follows a closed period (BR-43, FR-SUB-04): the next period, or the end. */
 function nextState(
   sub: SubscriptionRecord,
@@ -552,19 +519,21 @@ async function persist(
     }
   }
 
-  const event = {
+  const status = paid ? 'paid' : 'finalized';
+  const source = {
     id: invoiceId,
     number,
     customerExternalId: sub.customerExternalId,
+    status,
     totalCents: draft.totalCents,
     currency: plan.currency,
-    period,
+    periodStart,
+    periodEnd: new Date(period.end),
   };
-  const status = paid ? 'paid' : 'finalized';
-  const emit = (type: string) =>
+  const emit = (type: 'invoice.created' | 'invoice.finalized' | 'invoice.paid') =>
     enqueueJob(tx, {
       task: 'emit_webhook',
-      payload: { tenantId, ...invoiceEvent(type, closedAt, { ...event, status }) },
+      payload: { tenantId, ...invoiceEvent(type, closedAt, source) },
       jobKey: `emit:${type}:${invoiceId}`,
     });
   await emit('invoice.created');

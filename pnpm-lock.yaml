@@ -338,6 +338,9 @@ importers:
       '@meterline/clickhouse':
         specifier: workspace:*
         version: link:../../packages/clickhouse
+      '@meterline/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@meterline/db':
         specifier: workspace:*
         version: link:../../packages/db

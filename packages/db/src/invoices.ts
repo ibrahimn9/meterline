@@ -206,3 +206,62 @@ export async function invoiceLines(
     adjustsInvoiceId: row.adjusts_invoice_id,
   }));
 }
+
+/** FR-INV-09, BR-56: the number stays; only finalized or payment_failed invoices reach here. */
+export async function voidInvoice(
+  tx: Tx,
+  tenantId: string,
+  id: string,
+  { reason, at }: { reason: string; at: Date },
+): Promise<void> {
+  await tx.query(
+    `UPDATE invoices SET status = 'voided', voided_at = $3, void_reason = $4
+     WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id, at, reason],
+  );
+}
+
+/** FR-PAY-05 and the payment flow: paid, with the instant it was paid. */
+export async function markInvoicePaid(
+  tx: Tx,
+  tenantId: string,
+  id: string,
+  at: Date,
+): Promise<void> {
+  await tx.query(
+    `UPDATE invoices SET status = 'paid', paid_at = $3 WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id, at],
+  );
+}
+
+export interface CreditNoteRecord {
+  id: string;
+  invoiceId: string;
+  number: string;
+  amountCents: bigint;
+  reason: string;
+  createdAt: Date;
+}
+
+/**
+ * FR-INV-08: inserts the credit note and adds it to the invoice's credited amount. The caller
+ * holds the invoice lock and has checked BR-55; the CHECK on credited_cents is the last guard.
+ */
+export async function createCreditNote(
+  tx: Tx,
+  tenantId: string,
+  note: { invoiceId: string; number: string; amountCents: bigint; reason: string },
+): Promise<CreditNoteRecord> {
+  const { rows } = await tx.query<{ id: string; created_at: Date }>(
+    `INSERT INTO credit_notes (tenant_id, invoice_id, number, amount_cents, reason)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
+    [tenantId, note.invoiceId, note.number, note.amountCents.toString(), note.reason],
+  );
+  const row = rows[0];
+  if (!row) throw new Error('credit note insert returned no row');
+  await tx.query(
+    `UPDATE invoices SET credited_cents = credited_cents + $3 WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, note.invoiceId, note.amountCents.toString()],
+  );
+  return { ...note, id: row.id, createdAt: row.created_at };
+}

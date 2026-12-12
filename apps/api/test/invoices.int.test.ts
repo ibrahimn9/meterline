@@ -8,7 +8,7 @@ let a: Tenant;
 let b: Tenant;
 
 // The seed gives each tenant a finalized invoice <PREFIX>-2026-000001 for October (one usage
-// line of 10.00) and a draft for November.
+// line of 10.00, 1.00 already credited) and a draft for November.
 beforeAll(async () => {
   api = await startApi();
   a = await api.tenant('ACME');
@@ -57,8 +57,8 @@ describe('GET /v1/invoices', () => {
       currency: 'EUR',
       total_cents: 1000,
       total: '10.00',
-      credited_cents: 0,
-      credited: '0.00',
+      credited_cents: 100,
+      credited: '1.00',
     });
     expect(body.data[1]).not.toHaveProperty('lines');
   });

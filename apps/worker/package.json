@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@meterline/clickhouse": "workspace:*",
+    "@meterline/contracts": "workspace:*",
     "@meterline/db": "workspace:*",
     "@meterline/domain": "workspace:*",
     "@meterline/log": "workspace:*",

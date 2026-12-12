@@ -25,7 +25,11 @@ export type {
   CustomerRef,
   CustomerSummary,
 } from './customers.ts';
-export { allocateInvoiceNumber, InvoiceNumberExhaustedError } from './numbering.ts';
+export {
+  allocateCreditNoteNumber,
+  allocateInvoiceNumber,
+  InvoiceNumberExhaustedError,
+} from './numbering.ts';
 export type { InvoiceNumberRequest } from './numbering.ts';
 export {
   claimIdempotencyKey,
@@ -54,7 +58,7 @@ export type {
   PlanWriteRefusal,
   PlanWriteResult,
 } from './plans.ts';
-export { billingQueue, enqueueJob } from './jobs.ts';
+export { billingQueue, cancelJob, enqueueJob } from './jobs.ts';
 export type { JobRequest, TenantJobTask } from './jobs.ts';
 export { findPlanVersion } from './plans.ts';
 export {
@@ -97,5 +101,18 @@ export type {
   NewInvoiceLine,
   PeriodInvoice,
 } from './billing.ts';
-export { getInvoice, invoiceLines, listInvoices } from './invoices.ts';
-export type { InvoiceFilter, InvoiceLineRecord, InvoiceRecord, InvoiceStatus } from './invoices.ts';
+export {
+  createCreditNote,
+  getInvoice,
+  invoiceLines,
+  listInvoices,
+  markInvoicePaid,
+  voidInvoice,
+} from './invoices.ts';
+export type {
+  CreditNoteRecord,
+  InvoiceFilter,
+  InvoiceLineRecord,
+  InvoiceRecord,
+  InvoiceStatus,
+} from './invoices.ts';

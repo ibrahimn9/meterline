@@ -13,7 +13,9 @@ import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './pla
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
+import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
+  creditNoteResponse,
   customerListResponse,
   customerResponse,
   eventLookupResponse,
@@ -1169,6 +1171,104 @@ export const OPERATIONS: readonly Operation[] = [
       },
     },
     problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/invoices/{id}/void',
+    operationId: 'voidInvoice',
+    summary: 'Void an unpaid finalized invoice; it keeps its number and its charge is cancelled',
+    tag: 'Invoices',
+    scope: 'admin',
+    requirements: ['FR-INV-09', 'BR-56'],
+    service: 'api',
+    idempotent: true,
+    parameters: [INVOICE_PARAM],
+    body: { schema: voidInvoiceSchema, example: { reason: 'Issued to the wrong customer' } },
+    responses: {
+      200: {
+        description: 'The voided invoice.',
+        schema: invoiceResponse,
+        example: {
+          ...acmeInvoice,
+          status: 'voided',
+          voided_at: T,
+          void_reason: 'Issued to the wrong customer',
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'invoice_not_voidable',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/invoices/{id}/mark-paid',
+    operationId: 'markInvoicePaid',
+    summary: 'Mark an unpaid finalized invoice paid outside Stripe (for example, bank transfer)',
+    tag: 'Invoices',
+    scope: 'admin',
+    requirements: ['FR-PAY-05'],
+    service: 'api',
+    idempotent: true,
+    parameters: [INVOICE_PARAM],
+    body: { schema: markInvoicePaidSchema, example: { note: 'Bank transfer 2026-12-14' } },
+    responses: {
+      200: {
+        description: 'The paid invoice.',
+        schema: invoiceResponse,
+        example: { ...acmeInvoice, status: 'paid', paid_at: T },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'invoice_not_payable',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/invoices/{id}/credit-notes',
+    operationId: 'createCreditNote',
+    summary: 'Issue a credit note of at most the total minus earlier credit notes',
+    tag: 'Invoices',
+    scope: 'admin',
+    requirements: ['FR-INV-08', 'BR-55'],
+    service: 'api',
+    idempotent: true,
+    parameters: [INVOICE_PARAM],
+    body: {
+      schema: createCreditNoteSchema,
+      example: { amount_cents: 2500, reason: 'Service outage on 3 December' },
+    },
+    responses: {
+      201: {
+        description: 'The credit note. A paid invoice gets no refund in v1; this is the record.',
+        schema: creditNoteResponse,
+        example: {
+          id: ID,
+          number: 'ACME-CN-2026-000003',
+          invoice_id: ID,
+          amount_cents: 2500,
+          amount: '25.00',
+          reason: 'Service outage on 3 December',
+          created_at: T,
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'invoice_not_creditable',
+      'credit_exceeds_invoice',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
   },
   {
     method: 'get',
