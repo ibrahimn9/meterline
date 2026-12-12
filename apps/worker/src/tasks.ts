@@ -6,6 +6,7 @@ import { subscriptionEvent, webhookBody } from '@meterline/contracts';
 import {
   addJobIfAbsent,
   billingQueue,
+  disableFailingEndpoints,
   dueActivations,
   duePeriodCloses,
   emitWebhook,
@@ -21,11 +22,14 @@ import type { Task, TaskList } from 'graphile-worker';
 
 import { closeJobKey, closePayloadSchema, closePeriod } from './close-period.ts';
 import type { CloseDeps } from './close-period.ts';
+import { deliverPayloadSchema, deliverWebhook } from './deliver-webhook.ts';
+import type { WebhookDeps } from './deliver-webhook.ts';
 
 /** LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly. */
 export const CRONTAB = [
   '*/5 * * * * schedule_period_closes ?max=1',
   '17 * * * * prune_idempotency_keys ?max=1',
+  '23 * * * * disable_failing_endpoints ?max=1',
 ].join('\n');
 
 /** LLD 4 §10: ClickHouse outages retry with backoff for days. */
@@ -86,7 +90,7 @@ export async function schedulePeriodCloses(
   return { activated, queued };
 }
 
-export interface TaskDeps extends CloseDeps {
+export interface TaskDeps extends CloseDeps, WebhookDeps {
   db: Db;
   clock: Clock;
   logger: Logger;
@@ -137,9 +141,39 @@ export function closePeriodTask(deps: TaskDeps): Task {
   };
 }
 
+/** LLD 5 §B.4. Throws only on database errors, which graphile-worker retries. */
+export function deliverWebhookTask(deps: TaskDeps): Task {
+  return async (raw) => {
+    const parsed = deliverPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      deps.logger.error({ alert: 'invalid_job_payload', task: 'deliver_webhook' }, 'dropped');
+      return;
+    }
+    const outcome = await deliverWebhook(deps, parsed.data);
+    const context = { ...parsed.data, outcome: outcome.kind };
+    if (outcome.kind === 'dead_lettered') {
+      // NFR-OBS-03: any dead-letter is alerted.
+      deps.logger.error({ ...context, alert: 'webhook_dead_lettered' }, 'webhook dead-lettered');
+    } else if (outcome.kind === 'gone') {
+      deps.logger.warn(context, 'endpoint answered 410 and is disabled');
+    } else {
+      deps.logger.info(context, 'webhook attempt');
+    }
+  };
+}
+
 export function createTaskList(deps: TaskDeps): TaskList {
   return {
     close_period: closePeriodTask(deps),
+    deliver_webhook: deliverWebhookTask(deps),
+    disable_failing_endpoints: async () => {
+      const disabled = await deps.db.withSystemTx((tx) =>
+        disableFailingEndpoints(tx, new Date(deps.clock.nowMs())),
+      );
+      for (const endpoint of disabled) {
+        deps.logger.warn(endpoint, 'webhook endpoint failing for 5 days is disabled');
+      }
+    },
     schedule_period_closes: async () => {
       const result = await schedulePeriodCloses(deps.db, new Date(deps.clock.nowMs()));
       if (result.activated > 0 || result.queued > 0) {

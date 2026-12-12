@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import { insertEvents } from '@meterline/clickhouse';
 import type { ClickHouseClient } from '@meterline/clickhouse';
@@ -7,8 +7,12 @@ import type { TestClickHouse } from '@meterline/clickhouse/testing';
 import { createTestDatabase } from '@meterline/db/testing';
 import type { TestDatabase } from '@meterline/db/testing';
 import { createLogger } from '@meterline/observability';
+import { createSecretBox, createWebhookClient } from '@meterline/webhooks';
+import type { SecretBox } from '@meterline/webhooks';
+import { startProxy, startReceiver } from '@meterline/webhooks/testing';
+import type { TestProxy, TestReceiver } from '@meterline/webhooks/testing';
 
-import type { CloseDeps } from '../src/close-period.ts';
+import type { TaskDeps } from '../src/tasks.ts';
 
 // Provided by the db and clickhouse global setups of the integration run.
 declare module 'vitest' {
@@ -28,7 +32,14 @@ export interface Harness {
   setEndOffsets(offsets: Record<number, bigint>): void;
   setWatermark(partition: number, offset: bigint): Promise<void>;
   invalidated: string[];
-  deps: CloseDeps;
+  /** The TLS receiver every webhook reaches, through {@link proxy}. */
+  receiver: TestReceiver;
+  /** Stands in for smokescreen. */
+  proxy: TestProxy;
+  secretBox: SecretBox;
+  /** The jitter source; 0.5 means no jitter. */
+  setRandom(value: number): void;
+  deps: TaskDeps;
   close(): Promise<void>;
 }
 
@@ -39,7 +50,16 @@ export async function createHarness(): Promise<Harness> {
   let now = 0;
   let endOffsets = new Map<number, bigint>();
   const invalidated: string[] = [];
-  const deps: CloseDeps = {
+  const receiver = await startReceiver();
+  const proxy = await startProxy();
+  const webhookClient = createWebhookClient({
+    proxyUrl: proxy.url,
+    ca: receiver.cert,
+    timeoutMs: 2_000,
+  });
+  const secretBox = createSecretBox(randomBytes(32).toString('base64'));
+  let random = 0.5;
+  const deps: TaskDeps = {
     db: t.db,
     clickhouse: ch.client,
     offsets: { endOffsets: () => Promise.resolve(new Map(endOffsets)) },
@@ -52,6 +72,9 @@ export async function createHarness(): Promise<Harness> {
     clock: { nowMs: () => now },
     logger: createLogger({ service: 'worker-test', level: 'silent' }),
     eventsTopic: topic,
+    webhookClient,
+    secretBox,
+    random: () => random,
   };
   return {
     t,
@@ -71,8 +94,17 @@ export async function createHarness(): Promise<Harness> {
       );
     },
     invalidated,
+    receiver,
+    proxy,
+    secretBox,
+    setRandom(value) {
+      random = value;
+    },
     deps,
     async close() {
+      webhookClient.close();
+      await proxy.close();
+      await receiver.close();
       await ch.drop();
       await t.drop();
     },

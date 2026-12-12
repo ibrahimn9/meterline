@@ -3,6 +3,7 @@ import { createDb } from '@meterline/db';
 import { connectOffsetReader } from '@meterline/log';
 import { createLogger, envSchema, loadEnv } from '@meterline/observability';
 import { connectRedis, createCustomerCache } from '@meterline/redis';
+import { createSecretBox, createWebhookClient } from '@meterline/webhooks';
 
 import { createHealthServer } from './health.ts';
 import { startWorker } from './runner.ts';
@@ -17,6 +18,8 @@ const env = loadEnv(
     'CLICKHOUSE_DB',
     'REDPANDA_BROKERS',
     'REDIS_URL',
+    'SMOKESCREEN_URL',
+    'APP_MASTER_KEY',
     'PORT',
     'LOG_LEVEL',
   ),
@@ -48,6 +51,9 @@ const redis = await connectRedis({
   },
 });
 
+// LLD 5 §B.5: every webhook goes through the egress proxy; there is no direct mode.
+const webhookClient = createWebhookClient({ proxyUrl: env.SMOKESCREEN_URL });
+
 const runner = await startWorker(
   {
     db,
@@ -56,6 +62,9 @@ const runner = await startWorker(
     customerCache: createCustomerCache(redis),
     clock: { nowMs: () => Date.now() },
     logger,
+    webhookClient,
+    secretBox: createSecretBox(env.APP_MASTER_KEY),
+    random: Math.random,
   },
   { systemUrl: env.DATABASE_SYSTEM_URL },
 );
@@ -68,6 +77,7 @@ logger.info({ port: env.PORT }, 'worker running');
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
   await runner.stop();
+  webhookClient.close();
   await new Promise<void>((resolve) =>
     health.close(() => {
       resolve();

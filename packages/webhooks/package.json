@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Standard Webhooks signing, the secret box, the retry schedule and the proxy-only delivery client (ADR-008, LLD 5 Part B).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./test/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

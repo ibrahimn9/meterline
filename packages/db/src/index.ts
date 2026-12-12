@@ -123,14 +123,29 @@ export type {
 } from './invoices.ts';
 export {
   deleteEndpoint,
+  disableEndpoint,
   emitWebhook,
   enqueueDelivery,
   expireEndpointSecrets,
+  getDelivery,
   getEndpoint,
   insertEndpoint,
   insertEndpointSecret,
+  listDeliveries,
   listEndpoints,
+  loadDeliveryWork,
+  recordDeliveryAttempt,
+  setDeliveryState,
   updateEndpoint,
   validEndpointSecrets,
 } from './webhooks.ts';
-export type { EmitOptions, EndpointRecord, EndpointStatus } from './webhooks.ts';
+export type {
+  AttemptRecord,
+  DeliveryAttemptView,
+  DeliveryRecord,
+  DeliveryStatus,
+  DeliveryWork,
+  EmitOptions,
+  EndpointRecord,
+  EndpointStatus,
+} from './webhooks.ts';
