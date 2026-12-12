@@ -256,4 +256,56 @@ export const subscriptionResponse = z.object({
   created_at: iso,
 });
 
+const money = z.string().regex(/^-?(0|[1-9][0-9]*)\.[0-9]{2}$/);
+
+/** A tier row (LLD 4 §2.2), or one side of a late adjustment: billed and current (BR-53). */
+const lineBreakdownRow = z.union([
+  breakdownRow,
+  z.object({ basis: z.enum(['billed', 'current']), quantity: decimal, amount_exact: decimal }),
+]);
+
+export const invoiceLineResponse = z.object({
+  id: uuid,
+  position: z.int(),
+  kind: z.enum(['base_fee', 'usage', 'adjustment']),
+  description: z.string(),
+  charge_id: uuid.nullable(),
+  metric_version: z.int().nullable(),
+  quantity: decimal.nullable(),
+  free_units: decimal.nullable(),
+  billable_quantity: decimal.nullable(),
+  breakdown: z.array(lineBreakdownRow),
+  amount_exact: decimal,
+  amount_cents: cents,
+  amount: money,
+  adjusts_period_start: iso.nullable(),
+  adjusts_invoice_id: uuid.nullable(),
+});
+
+export const invoiceResponse = z.object({
+  id: uuid,
+  number: z.string().nullable(),
+  status: z.enum(['draft', 'finalized', 'payment_failed', 'paid', 'voided']),
+  customer: customerRef.extend({ name: z.string().nullable() }),
+  subscription_id: uuid,
+  period_start: iso,
+  period_end: iso,
+  currency: z.literal('EUR'),
+  subtotal_cents: cents,
+  subtotal: money,
+  total_cents: cents,
+  total: money,
+  credited_cents: cents,
+  credited: money,
+  finalized_at: iso.nullable(),
+  paid_at: iso.nullable(),
+  voided_at: iso.nullable(),
+  void_reason: z.string().nullable(),
+  created_at: iso,
+  /** Only with `?expand=lines`. */
+  lines: z.array(invoiceLineResponse).optional(),
+});
+
+export const invoiceListResponse = page(invoiceResponse);
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

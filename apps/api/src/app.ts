@@ -15,6 +15,7 @@ import { MetricsController } from './catalog/metrics.ts';
 import { PlansController } from './catalog/plans.ts';
 import { PricingController } from './catalog/pricing.ts';
 import { CustomersController } from './customers/customers.ts';
+import { InvoicesController } from './invoices/invoices.ts';
 import { SubscriptionsController } from './subscriptions/subscriptions.ts';
 import { UsageController } from './usage/usage.ts';
 import { keyOf } from './http/context.ts';
@@ -110,6 +111,7 @@ export const API_CONTROLLERS = [
   CustomersController,
   SubscriptionsController,
   UsageController,
+  InvoicesController,
   HealthController,
 ];
 

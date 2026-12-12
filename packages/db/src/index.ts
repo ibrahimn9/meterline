@@ -97,3 +97,5 @@ export type {
   NewInvoiceLine,
   PeriodInvoice,
 } from './billing.ts';
+export { getInvoice, invoiceLines, listInvoices } from './invoices.ts';
+export type { InvoiceFilter, InvoiceLineRecord, InvoiceRecord, InvoiceStatus } from './invoices.ts';

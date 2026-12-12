@@ -50,7 +50,7 @@ export function parseCustomerRef(segment: string): CustomerRef | null {
   return UUID.test(segment) ? { id: segment.toLowerCase() } : null;
 }
 
-function instantOf(name: string, text: string): number {
+export function instantOf(name: string, text: string): number {
   const dateOnly = DATE_ONLY.exec(text);
   const match = dateOnly ?? INSTANT.exec(text);
   const [, year = '', month = '', day = ''] = match ?? [];

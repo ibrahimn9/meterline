@@ -1,0 +1,208 @@
+/**
+ * Invoices as the API reads and changes them (LLD 1 §3.6, LLD 6 §2 "Invoices and payments").
+ * The close job writes them (./billing.ts); after finalization only lifecycle columns change,
+ * enforced by the invoices_guard trigger (BR-52).
+ */
+import type { Tx } from './tx.ts';
+
+export type InvoiceStatus = 'draft' | 'finalized' | 'payment_failed' | 'paid' | 'voided';
+
+export interface InvoiceRecord {
+  id: string;
+  number: string | null;
+  status: InvoiceStatus;
+  customerId: string;
+  customerExternalId: string;
+  customerName: string | null;
+  subscriptionId: string;
+  planVersionId: string;
+  periodStart: Date;
+  periodEnd: Date;
+  currency: string;
+  subtotalCents: bigint;
+  totalCents: bigint;
+  creditedCents: bigint;
+  finalizedAt: Date | null;
+  paidAt: Date | null;
+  voidedAt: Date | null;
+  voidReason: string | null;
+  createdAt: Date;
+}
+
+interface InvoiceRow {
+  id: string;
+  number: string | null;
+  status: InvoiceStatus;
+  customer_id: string;
+  external_id: string;
+  name: string | null;
+  subscription_id: string;
+  plan_version_id: string;
+  period_start: Date;
+  period_end: Date;
+  currency: string;
+  subtotal_cents: string;
+  total_cents: string;
+  credited_cents: string;
+  finalized_at: Date | null;
+  paid_at: Date | null;
+  voided_at: Date | null;
+  void_reason: string | null;
+  created_at: Date;
+}
+
+const SELECT = `
+  SELECT i.id, i.number, i.status, i.customer_id, c.external_id, c.name, i.subscription_id,
+         i.plan_version_id, i.period_start, i.period_end, i.currency, i.subtotal_cents,
+         i.total_cents, i.credited_cents, i.finalized_at, i.paid_at, i.voided_at, i.void_reason,
+         i.created_at
+  FROM invoices i JOIN customers c ON c.tenant_id = i.tenant_id AND c.id = i.customer_id`;
+
+function invoice(row: InvoiceRow): InvoiceRecord {
+  return {
+    id: row.id,
+    number: row.number,
+    status: row.status,
+    customerId: row.customer_id,
+    customerExternalId: row.external_id,
+    customerName: row.name,
+    subscriptionId: row.subscription_id,
+    planVersionId: row.plan_version_id,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+    currency: row.currency.trim(),
+    subtotalCents: BigInt(row.subtotal_cents),
+    totalCents: BigInt(row.total_cents),
+    creditedCents: BigInt(row.credited_cents),
+    finalizedAt: row.finalized_at,
+    paidAt: row.paid_at,
+    voidedAt: row.voided_at,
+    voidReason: row.void_reason,
+    createdAt: row.created_at,
+  };
+}
+
+/** Locks only the invoice row (FOR UPDATE OF i) when asked. */
+export async function getInvoice(
+  tx: Tx,
+  tenantId: string,
+  id: string,
+  options: { forUpdate?: boolean } = {},
+): Promise<InvoiceRecord | null> {
+  const { rows } = await tx.query<InvoiceRow>(
+    `${SELECT} WHERE i.tenant_id = $1 AND i.id = $2::uuid
+     ${options.forUpdate === true ? 'FOR UPDATE OF i' : ''}`,
+    [tenantId, id],
+  );
+  const row = rows[0];
+  return row ? invoice(row) : null;
+}
+
+export interface InvoiceFilter {
+  status: InvoiceStatus | null;
+  customerId: string | null;
+  /** period_start ≥ from and < to. */
+  from: Date | null;
+  to: Date | null;
+}
+
+/** Newest first (ids are UUIDv7); one row more than `limit` tells there is a next page. */
+export async function listInvoices(
+  tx: Tx,
+  tenantId: string,
+  filter: InvoiceFilter,
+  page: { after: string | null; limit: number },
+): Promise<{ invoices: InvoiceRecord[]; hasMore: boolean }> {
+  const { rows } = await tx.query<InvoiceRow>(
+    `${SELECT}
+     WHERE i.tenant_id = $1
+       AND ($2::invoice_status IS NULL OR i.status = $2)
+       AND ($3::uuid IS NULL OR i.customer_id = $3)
+       AND ($4::timestamptz IS NULL OR i.period_start >= $4)
+       AND ($5::timestamptz IS NULL OR i.period_start < $5)
+       AND ($6::uuid IS NULL OR i.id < $6)
+     ORDER BY i.id DESC LIMIT $7`,
+    [
+      tenantId,
+      filter.status,
+      filter.customerId,
+      filter.from,
+      filter.to,
+      page.after,
+      page.limit + 1,
+    ],
+  );
+  const hasMore = rows.length > page.limit;
+  return { invoices: rows.slice(0, page.limit).map(invoice), hasMore };
+}
+
+export interface InvoiceLineRecord {
+  id: string;
+  position: number;
+  kind: 'base_fee' | 'usage' | 'adjustment';
+  description: string;
+  chargeId: string | null;
+  metricVersionId: string | null;
+  metricVersion: number | null;
+  /** numeric(38,12) as PostgreSQL prints it; null where the kind has none. */
+  quantity: string | null;
+  freeUnits: string | null;
+  billableQuantity: string | null;
+  amountExact: string;
+  amountCents: bigint;
+  breakdown: unknown;
+  adjustsPeriodStart: Date | null;
+  adjustsInvoiceId: string | null;
+}
+
+/** The lines of an invoice in position order (FR-INV-02). */
+export async function invoiceLines(
+  tx: Tx,
+  tenantId: string,
+  invoiceId: string,
+): Promise<InvoiceLineRecord[]> {
+  const { rows } = await tx.query<{
+    id: string;
+    position: number;
+    kind: InvoiceLineRecord['kind'];
+    description: string;
+    charge_id: string | null;
+    metric_version_id: string | null;
+    metric_version: number | null;
+    quantity: string | null;
+    free_units: string | null;
+    billable_quantity: string | null;
+    amount_exact: string;
+    amount_cents: string;
+    breakdown: unknown;
+    adjusts_period_start: Date | null;
+    adjusts_invoice_id: string | null;
+  }>(
+    `SELECT l.id, l.position, l.kind, l.description, l.charge_id, l.metric_version_id,
+            mv.version AS metric_version, l.quantity, l.free_units, l.billable_quantity,
+            l.amount_exact, l.amount_cents, l.breakdown, l.adjusts_period_start,
+            l.adjusts_invoice_id
+     FROM invoice_lines l
+     LEFT JOIN metric_versions mv ON mv.tenant_id = l.tenant_id AND mv.id = l.metric_version_id
+     WHERE l.tenant_id = $1 AND l.invoice_id = $2
+     ORDER BY l.position`,
+    [tenantId, invoiceId],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    position: row.position,
+    kind: row.kind,
+    description: row.description,
+    chargeId: row.charge_id,
+    metricVersionId: row.metric_version_id,
+    metricVersion: row.metric_version,
+    quantity: row.quantity,
+    freeUnits: row.free_units,
+    billableQuantity: row.billable_quantity,
+    amountExact: row.amount_exact,
+    amountCents: BigInt(row.amount_cents),
+    breakdown: row.breakdown,
+    adjustsPeriodStart: row.adjusts_period_start,
+    adjustsInvoiceId: row.adjusts_invoice_id,
+  }));
+}
