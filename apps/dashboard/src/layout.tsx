@@ -12,6 +12,7 @@ import type { Theme } from './lib/theme.ts';
 import type { CustomerPage } from './lib/types.ts';
 
 import markUrl from '@ui-assets/logo/meterline-mark.svg';
+import markInverseUrl from '@ui-assets/logo/meterline-mark-inverse.svg';
 
 export function RootLayout() {
   return <Outlet />;
@@ -147,7 +148,8 @@ export function AppLayout() {
     <div className="app">
       <nav className="side" aria-label="Main">
         <div className="brand">
-          <img className="mark" src={markUrl} alt="" />
+          <img className="mark light-only" src={markUrl} alt="" />
+          <img className="mark dark-only" src={markInverseUrl} alt="" />
           <b>meterline</b>
           {me.test_mode ? <TestBadge /> : null}
         </div>

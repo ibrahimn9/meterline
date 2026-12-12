@@ -121,6 +121,7 @@ test('a new workspace bills its first usage', async ({ page, request }) => {
   await expect(page.getByRole('row', { name: /API calls/ })).toContainText('€1.50');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/-\d{4}-\d{6}/);
   await shot(page, '05-invoice');
+  const invoiceUrl = page.url();
   await page.goto('/');
   await expect(page.locator('.hero-figure')).toContainText('€');
   await expect(page.locator('.tile-value').first()).toHaveText('3');
@@ -145,4 +146,41 @@ test('a new workspace bills its first usage', async ({ page, request }) => {
   await expect(page.getByText('No endpoints yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Add endpoint' }).click();
   await shot(page, '09-add-endpoint');
+
+  // 10. An endpoint on a documentation domain, disabled at once so nothing is ever delivered.
+  await page.getByLabel('URL').fill('https://example.com/meterline-e2e');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add endpoint' }).click();
+  await expect(secret).toHaveText(/^whsec_/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Copy' }).click();
+  await page.getByRole('button', { name: "I've stored it" }).click();
+  await expect(page).toHaveURL(/\/developers\/webhooks\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'Disable' }).click();
+  await expect(page.getByRole('button', { name: 'Enable' })).toBeVisible();
+  await expect(page.getByText('No deliveries yet.')).toBeVisible();
+  await shot(page, '10-endpoint');
+
+  // A look at the remaining screens with real data.
+  await page.goto('/customers');
+  await expect(page.getByRole('cell', { name: 'Starter v1' })).toBeVisible();
+  await shot(page, '11-customers');
+  await page.goto(invoiceUrl);
+  await page.getByRole('button', { name: 'Show calculation' }).click();
+  await shot(page, '12-invoice-breakdown');
+  await page.getByRole('button', { name: /^Verification/ }).click();
+  await expect(page.getByText(/Matches|Explained/).first()).toBeVisible();
+  await shot(page, '13-verification');
+  await page.goto('/audit-log');
+  await expect(page.getByRole('cell', { name: /invoice/ }).first()).toBeVisible();
+  await shot(page, '14-audit-log');
+  await page.goto('/settings');
+  await expect(page.getByText(`E2E ${run}`)).toBeVisible();
+  await shot(page, '15-settings');
+  await page.getByRole('button', { name: 'Use dark theme' }).click();
+  await page.goto(customerUrl);
+  await expect(page.getByRole('img', { name: 'API calls: 0 used' })).toBeVisible();
+  await shot(page, '16-customer-dark');
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(invoiceUrl);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shot(page, '17-invoice-1000px-dark');
 });

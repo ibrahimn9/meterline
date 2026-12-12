@@ -15,9 +15,14 @@ function actor(entry: AuditEntry): string {
       : 'Meterline';
 }
 
+/** "api_key" → "API key": words from an identifier, with the acronym kept. */
+function words(identifier: string): string {
+  return identifier.replace(/[._]/g, ' ').replace(/\bapi\b/g, 'API');
+}
+
 /** "invoice.voided" → "Invoice voided". */
 function action(entry: AuditEntry): string {
-  const text = entry.action.replace(/[._]/g, ' ');
+  const text = words(entry.action);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -172,7 +177,9 @@ export function AuditLogPage() {
             ) : (
               rows.map((e) => (
                 <tr key={e.id}>
-                  <td title={localTitle(e.created_at)}>{dateTime(e.created_at)}</td>
+                  <td className="nowrap" title={localTitle(e.created_at)}>
+                    {dateTime(e.created_at)}
+                  </td>
                   <td>{action(e)}</td>
                   <td>
                     <button
@@ -189,7 +196,7 @@ export function AuditLogPage() {
                         })
                       }
                     >
-                      {e.target.type.replace('_', ' ')}
+                      {words(e.target.type)}
                     </button>{' '}
                     <CopyId value={e.target.id} />
                   </td>

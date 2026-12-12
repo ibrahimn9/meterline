@@ -99,6 +99,10 @@ pre,
   font-size: var(--ml-text-xs);
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .num,
 .lines td,
 .tick,
@@ -201,6 +205,16 @@ pre,
 .brand .mark {
   width: 24px;
   height: 24px;
+}
+
+/* The mark's light and inverse files (assets/logo), one per theme. */
+.dark-only,
+:root[data-theme='dark'] .light-only {
+  display: none;
+}
+
+:root[data-theme='dark'] .dark-only {
+  display: inline;
 }
 
 .search {

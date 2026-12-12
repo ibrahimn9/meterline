@@ -9,6 +9,7 @@ import { SESSION_KEY } from '../lib/session.ts';
 import type { Session } from '../lib/types.ts';
 
 import markUrl from '@ui-assets/logo/meterline-mark.svg';
+import markInverseUrl from '@ui-assets/logo/meterline-mark-inverse.svg';
 
 /** Only a same-origin path is followed after sign-in, never an absolute URL from the query. */
 function safeNext(next: string | undefined): string {
@@ -20,7 +21,8 @@ function AuthFrame({ title, children }: { title: string; children: ReactNode }) 
     <main className="auth">
       <div className="auth-card card">
         <div className="brand">
-          <img className="mark" src={markUrl} alt="" />
+          <img className="mark light-only" src={markUrl} alt="" />
+          <img className="mark dark-only" src={markInverseUrl} alt="" />
           <b>meterline</b>
         </div>
         <h1>{title}</h1>

@@ -286,7 +286,7 @@ function CustomerOverview({ customer: c }: { customer: Customer }) {
       {sub === null ? <NotSubscribed customer={c} /> : <CurrentPeriod customer={c} />}
       {sub === null || sub.status === 'pending' ? null : (
         <div className="two-col">
-          <Estimate customerId={c.id} />
+          <Estimate customerId={c.id} periodStart={sub.current_period_start} />
           <DailyUsage customerId={c.id} />
         </div>
       )}
@@ -608,7 +608,7 @@ function Meter({ charge }: { charge: CustomerUsage['charges'][number] }) {
   );
 }
 
-function Estimate({ customerId }: { customerId: string }) {
+function Estimate({ customerId, periodStart }: { customerId: string; periodStart: string }) {
   const estimate = useQuery({
     queryKey: ['estimate', customerId],
     queryFn: ({ signal }) =>
@@ -649,7 +649,13 @@ function Estimate({ customerId }: { customerId: string }) {
           <ErrorBanner error={estimate.error} />
         )
       ) : null}
-      {e === undefined ? null : (
+      {e !== undefined && Date.parse(e.period_start) !== Date.parse(periodStart) ? (
+        // The cached estimate (LLD 4 §7) belongs to the period that just closed.
+        <p className="meta pad">
+          A new period has started. Its first estimate is computed after{' '}
+          {time(new Date(Date.parse(e.computed_at) + 30_000).toISOString())} UTC.
+        </p>
+      ) : e === undefined ? null : (
         <table className="lines">
           <tbody>
             {e.lines.map((line) => (
