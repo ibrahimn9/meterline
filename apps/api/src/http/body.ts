@@ -39,6 +39,26 @@ export async function readJsonBody(req: IncomingMessage, max = MAX_BODY_BYTES): 
   return { bytes, value };
 }
 
+/**
+ * For POSTs that take no input (archive, erase, …): an empty body or `{}`. The bytes still go
+ * into the Idempotency-Key hash.
+ */
+export async function readEmptyBody(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > 64) throw new ApiProblem('invalid_request', 'this endpoint takes no body');
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  const text = bytes.toString('utf8').trim();
+  if (text !== '' && text.replaceAll(/\s/g, '') !== '{}') {
+    throw new ApiProblem('invalid_request', 'this endpoint takes no body (or {})');
+  }
+  return bytes;
+}
+
 function tooLarge(max: number): ApiProblem {
   return new ApiProblem('payload_too_large', `the limit is ${String(max)} bytes`);
 }

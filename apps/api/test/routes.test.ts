@@ -11,6 +11,7 @@ const METHOD = 'method';
 const VERBS = new Map<number, string>([
   [RequestMethod.GET, 'get'],
   [RequestMethod.POST, 'post'],
+  [RequestMethod.PATCH, 'patch'],
 ]);
 
 function joinPath(prefix: string, path: string): string {

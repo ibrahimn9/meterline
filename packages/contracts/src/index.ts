@@ -60,6 +60,8 @@ export type {
 export { buildOpenApi, OPERATIONS } from './openapi.ts';
 export type { Operation } from './openapi.ts';
 export {
+  customerListResponse,
+  customerResponse,
   eventLookupResponse,
   healthResponse,
   ingestResponse,
@@ -73,3 +75,5 @@ export {
   usageBreakdownResponse,
   usageDailyResponse,
 } from './responses.ts';
+export { billingAddressSchema, createCustomerSchema, updateCustomerSchema } from './customers.ts';
+export type { CreateCustomerRequest, UpdateCustomerRequest } from './customers.ts';

@@ -14,6 +14,7 @@ import { renderLookup } from './events/event-lookup.ts';
 import { MetricsController } from './catalog/metrics.ts';
 import { PlansController } from './catalog/plans.ts';
 import { PricingController } from './catalog/pricing.ts';
+import { CustomersController } from './customers/customers.ts';
 import { UsageController } from './usage/usage.ts';
 import { keyOf } from './http/context.ts';
 import { AdminKeyGuard, WIRED } from './http/guard.ts';
@@ -105,6 +106,7 @@ export const API_CONTROLLERS = [
   MetricsController,
   PlansController,
   PricingController,
+  CustomersController,
   UsageController,
   HealthController,
 ];

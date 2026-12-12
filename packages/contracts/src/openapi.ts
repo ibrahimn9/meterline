@@ -11,7 +11,10 @@ import { customerExternalIdSchema, metricCodeSchema, transactionIdSchema } from 
 import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from './catalog.ts';
 import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
+import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import {
+  customerListResponse,
+  customerResponse,
   eventLookupResponse,
   healthResponse,
   ingestResponse,
@@ -44,7 +47,7 @@ interface Response {
 }
 
 export interface Operation {
-  method: 'get' | 'post';
+  method: 'get' | 'post' | 'patch';
   /** OpenAPI form: /v1/plans/{code}. */
   path: string;
   operationId: string;
@@ -226,6 +229,24 @@ const usageHeadExample = {
   metric: { code: 'llm_tokens', version: 1, aggregation: 'sum' },
   from: '2026-11-01T00:00:00.000Z',
   to: '2026-11-04T00:00:00.000Z',
+};
+
+const acmeCustomer = {
+  id: ID,
+  external_id: 'acme-prod',
+  name: 'Acme Robotics',
+  email: 'billing@acme.example',
+  billing_address: {
+    line1: '1 Example Street',
+    city: 'Paris',
+    postal_code: '75001',
+    country: 'FR',
+  },
+  status: 'active',
+  has_payment_method: false,
+  pii_erased_at: null,
+  created_at: T,
+  updated_at: T,
 };
 
 const ingestEventDoc = z.strictObject({
@@ -662,6 +683,160 @@ export const OPERATIONS: readonly Operation[] = [
     problems: ['invalid_request', 'invalid_charge_config', 'payload_too_large'],
   },
   {
+    method: 'post',
+    path: '/v1/customers',
+    operationId: 'createCustomer',
+    summary: 'Create a customer, or return the one with this external_id',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-01', 'FR-CUS-02'],
+    service: 'api',
+    idempotent: true,
+    body: {
+      schema: createCustomerSchema,
+      example: {
+        external_id: 'acme-prod',
+        name: 'Acme Robotics',
+        email: 'billing@acme.example',
+        billing_address: {
+          line1: '1 Example Street',
+          city: 'Paris',
+          postal_code: '75001',
+          country: 'FR',
+        },
+      },
+    },
+    responses: {
+      201: { description: 'Created.', schema: customerResponse, example: acmeCustomer },
+      200: {
+        description: 'A customer with this external_id exists; returned unchanged.',
+        schema: customerResponse,
+        example: acmeCustomer,
+      },
+    },
+    problems: ['invalid_request', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers',
+    operationId: 'listCustomers',
+    summary: 'List customers, newest first; search by external_id, name or email',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-03'],
+    service: 'api',
+    parameters: [
+      {
+        name: 'q',
+        in: 'query',
+        description: 'External id prefix, or part of the name or email (case-insensitive).',
+        required: false,
+        schema: z.string().min(1).max(255),
+        example: 'acme',
+      },
+      {
+        name: 'status',
+        in: 'query',
+        description: 'Only active or only archived customers.',
+        required: false,
+        schema: z.enum(['active', 'archived']),
+      },
+      ...PAGE_PARAMS,
+    ],
+    responses: {
+      200: {
+        description: 'One page.',
+        schema: customerListResponse,
+        example: { data: [acmeCustomer], next_cursor: null },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}',
+    operationId: 'getCustomer',
+    summary: 'Read a customer',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-03'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: { description: 'The customer.', schema: customerResponse, example: acmeCustomer },
+    },
+    problems: ['not_found'],
+  },
+  {
+    method: 'patch',
+    path: '/v1/customers/{customer}',
+    operationId: 'updateCustomer',
+    summary: 'Update name, email or billing address (null clears)',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-03'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM],
+    body: { schema: updateCustomerSchema, example: { email: 'invoices@acme.example' } },
+    responses: {
+      200: {
+        description: 'The updated customer.',
+        schema: customerResponse,
+        example: acmeCustomer,
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'customer_erased', 'payload_too_large'],
+  },
+  {
+    method: 'post',
+    path: '/v1/customers/{customer}/archive',
+    operationId: 'archiveCustomer',
+    summary:
+      'Archive a customer with no live subscription and no unpaid invoice; its events are rejected',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-05'],
+    service: 'api',
+    idempotent: true,
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: {
+        description: 'The archived customer.',
+        schema: customerResponse,
+        example: { ...acmeCustomer, status: 'archived' },
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'customer_not_archivable', 'idempotency_key_reused'],
+  },
+  {
+    method: 'post',
+    path: '/v1/customers/{customer}/erase',
+    operationId: 'eraseCustomer',
+    summary: 'Pseudonymize personal data; invoices are kept',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-06', 'NFR-PRIV-02'],
+    service: 'api',
+    idempotent: true,
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: {
+        description:
+          'The erased customer: contact data cleared, external_id replaced by erased:{id}.',
+        schema: customerResponse,
+        example: {
+          ...acmeCustomer,
+          external_id: `erased:${ID}`,
+          name: null,
+          email: null,
+          billing_address: null,
+          pii_erased_at: T,
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'idempotency_key_reused'],
+  },
+  {
     method: 'get',
     path: '/health/live',
     operationId: 'live',
@@ -711,6 +886,8 @@ const COMPONENTS = new Map<z.ZodType, string>([
   [pricingPreviewResponse, 'PricingPreview'],
   [usageDailyResponse, 'UsageDaily'],
   [usageBreakdownResponse, 'UsageBreakdown'],
+  [customerResponse, 'Customer'],
+  [customerListResponse, 'CustomerList'],
   [healthResponse, 'Health'],
 ]);
 

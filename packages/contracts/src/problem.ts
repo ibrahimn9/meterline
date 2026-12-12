@@ -55,6 +55,11 @@ export const API_ERRORS = {
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
   already_exists: { status: 409, title: 'A resource with this code already exists' },
+  customer_not_archivable: {
+    status: 409,
+    title: 'Customer has a live subscription or an unpaid invoice',
+  },
+  customer_erased: { status: 409, title: 'Customer personal data was erased' },
   payload_too_large: { status: 413, title: 'Request body is too large' },
   idempotency_key_reused: {
     status: 422,

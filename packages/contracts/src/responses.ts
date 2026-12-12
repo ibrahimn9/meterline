@@ -218,4 +218,28 @@ export const usageBreakdownResponse = z.object({
   other: z.object(aggregate).nullable(),
 });
 
+export const customerResponse = z.object({
+  id: uuid,
+  external_id: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  billing_address: z
+    .object({
+      line1: z.string(),
+      line2: z.string().optional(),
+      city: z.string(),
+      postal_code: z.string().optional(),
+      state: z.string().optional(),
+      country: z.string(),
+    })
+    .nullable(),
+  status: z.enum(['active', 'archived']),
+  has_payment_method: z.boolean(),
+  pii_erased_at: iso.nullable(),
+  created_at: iso,
+  updated_at: iso,
+});
+
+export const customerListResponse = page(customerResponse);
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

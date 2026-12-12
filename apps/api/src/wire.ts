@@ -7,8 +7,19 @@ import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { OffsetReader } from '@meterline/log';
 import type { Logger } from '@meterline/observability';
-import { createApiKeyCache, createKeyAuthenticator, createRateLimiter } from '@meterline/redis';
-import type { KeyAuthenticator, RateLimit, RateLimiter, Redis } from '@meterline/redis';
+import {
+  createApiKeyCache,
+  createCustomerCache,
+  createKeyAuthenticator,
+  createRateLimiter,
+} from '@meterline/redis';
+import type {
+  CustomerCache,
+  KeyAuthenticator,
+  RateLimit,
+  RateLimiter,
+  Redis,
+} from '@meterline/redis';
 
 import { createEventLookup } from './events/event-lookup.ts';
 import type { EventLookup } from './events/event-lookup.ts';
@@ -34,6 +45,8 @@ export interface WiredApi {
   clickhouse: ClickHouseClient;
   clock: Clock;
   events: EventLookup;
+  /** Ingest's acceptance cache (LLD 3 §2.3): dropped when a customer's answer changes. */
+  customerCache: CustomerCache;
   logger: Logger;
   /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
   ready: () => Promise<void>;
@@ -76,6 +89,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     clickhouse,
     clock,
     events,
+    customerCache: createCustomerCache(redis),
     logger,
     ready: async () => {
       await Promise.all([

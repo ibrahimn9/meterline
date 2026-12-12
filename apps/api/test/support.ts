@@ -44,7 +44,7 @@ export interface ApiHarness {
   tenant(prefix: string): Promise<Tenant>;
   addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void>;
   request(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     url: string,
     options?: { token?: string; body?: unknown; headers?: Record<string, string> },
   ): Promise<InjectedResponse>;
