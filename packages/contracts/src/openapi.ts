@@ -1,0 +1,875 @@
+/**
+ * The OpenAPI 3.1 document (LLD 6, NFR-DX-02), generated from the same zod schemas the services
+ * validate with: request bodies from their input side, responses from ./responses.ts. Every
+ * operation carries an example. `pnpm openapi:generate` writes packages/contracts/openapi.json;
+ * a test fails when the checked-in file and this registry differ, and apps/api tests that every
+ * route it serves is documented here (and nothing else).
+ */
+import { z } from 'zod';
+
+import { customerExternalIdSchema, metricCodeSchema, transactionIdSchema } from './events.ts';
+import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from './catalog.ts';
+import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
+import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
+import {
+  eventLookupResponse,
+  healthResponse,
+  ingestResponse,
+  metricListResponse,
+  metricPreviewResponse,
+  metricResponse,
+  planListResponse,
+  planResponse,
+  pricingPreviewResponse,
+  problemResponse,
+  usageBreakdownResponse,
+  usageDailyResponse,
+} from './responses.ts';
+
+type Scope = 'admin' | 'ingest' | 'public';
+
+interface Parameter {
+  name: string;
+  in: 'path' | 'query' | 'header';
+  description: string;
+  required: boolean;
+  schema: z.ZodType;
+  example?: string;
+}
+
+interface Response {
+  description: string;
+  schema: z.ZodType;
+  example: unknown;
+}
+
+export interface Operation {
+  method: 'get' | 'post';
+  /** OpenAPI form: /v1/plans/{code}. */
+  path: string;
+  operationId: string;
+  summary: string;
+  tag: string;
+  scope: Scope;
+  /** Requirement ids from LLD 6 §2. */
+  requirements: readonly string[];
+  /** The service that serves it: the api app or the ingest app. */
+  service: 'api' | 'ingest';
+  parameters?: readonly Parameter[];
+  body?: { schema: z.ZodType; example: unknown };
+  /** POSTs that write accept an Idempotency-Key (LLD 6 §1). */
+  idempotent?: boolean;
+  responses: Readonly<Record<number, Response>>;
+  /** Problem codes this operation may answer with, besides 401/403/429/500. */
+  problems: readonly string[];
+}
+
+const ERROR_TYPE = 'https://meterline.ibrahimhamdani.dev/docs/errors/';
+
+const CUSTOMER_PARAM: Parameter = {
+  name: 'customer',
+  in: 'path',
+  description: 'The customer id (UUID) or `ext:{external_id}` (LLD 6 §1).',
+  required: true,
+  schema: z.string(),
+  example: 'ext:acme-prod',
+};
+
+const codeParam = (what: string, example: string): Parameter => ({
+  name: 'code',
+  in: 'path',
+  description: `The ${what} code.`,
+  required: true,
+  schema: metricCodeSchema,
+  example,
+});
+
+const PAGE_PARAMS: readonly Parameter[] = [
+  {
+    name: 'limit',
+    in: 'query',
+    description: 'Items per page, 1 to 200 (default 50).',
+    required: false,
+    schema: z.int().min(1).max(200),
+  },
+  {
+    name: 'cursor',
+    in: 'query',
+    description: 'The `next_cursor` of the previous page.',
+    required: false,
+    schema: z.string(),
+  },
+];
+
+const USAGE_PARAMS: readonly Parameter[] = [
+  CUSTOMER_PARAM,
+  {
+    name: 'metric',
+    in: 'query',
+    description: 'Metric code.',
+    required: true,
+    schema: metricCodeSchema,
+    example: 'llm_tokens',
+  },
+  {
+    name: 'metric_version',
+    in: 'query',
+    description: 'Metric version; default the current one.',
+    required: false,
+    schema: z.int().min(1),
+  },
+  {
+    name: 'from',
+    in: 'query',
+    description:
+      'Start, inclusive: a date (UTC midnight) or an instant with offset. Default: `to` − 30 days.',
+    required: false,
+    schema: z.string(),
+    example: '2026-11-01',
+  },
+  {
+    name: 'to',
+    in: 'query',
+    description: 'End, exclusive (BR-40). Default: now. At most 366 days after `from`.',
+    required: false,
+    schema: z.string(),
+    example: '2026-12-01',
+  },
+];
+
+const T = '2026-12-12T14:03:00.000Z';
+const ID = '0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b';
+
+const llmTokensMetric = {
+  id: ID,
+  code: 'llm_tokens',
+  name: 'LLM tokens',
+  created_at: T,
+  current_version: {
+    id: ID,
+    version: 1,
+    aggregation: 'sum',
+    property: 'tokens',
+    filters: [{ property: 'model', op: 'in', values: ['large', 'xl'] }],
+    created_at: T,
+  },
+  versions: [
+    {
+      id: ID,
+      version: 1,
+      aggregation: 'sum',
+      property: 'tokens',
+      filters: [{ property: 'model', op: 'in', values: ['large', 'xl'] }],
+      created_at: T,
+    },
+  ],
+};
+
+const proPlanVersion = {
+  id: ID,
+  version: 1,
+  base_fee: '49.00',
+  created_at: T,
+  charges: [
+    {
+      id: ID,
+      position: 0,
+      metric_code: 'llm_tokens',
+      metric_version: 1,
+      model: 'graduated',
+      free_units: '100000',
+      config: {
+        tiers: [
+          { up_to: '1000000', unit_price: '0.000004' },
+          { up_to: '10000000', unit_price: '0.000003' },
+          { up_to: null, unit_price: '0.000002' },
+        ],
+      },
+    },
+  ],
+};
+
+const proPlan = {
+  id: ID,
+  code: 'pro',
+  name: 'Pro',
+  currency: 'EUR',
+  interval: 'monthly',
+  created_at: T,
+  current_version: proPlanVersion,
+  versions: [proPlanVersion],
+};
+
+const proPlanRequest = {
+  code: 'pro',
+  name: 'Pro',
+  currency: 'EUR',
+  base_fee: '49.00',
+  charges: [
+    {
+      metric_code: 'llm_tokens',
+      model: 'graduated',
+      free_units: '100000',
+      config: {
+        tiers: [
+          { up_to: '1000000', unit_price: '0.000004' },
+          { up_to: '10000000', unit_price: '0.000003' },
+          { up_to: null, unit_price: '0.000002' },
+        ],
+      },
+    },
+  ],
+};
+
+const usageHeadExample = {
+  customer: { id: ID, external_id: 'acme-prod' },
+  metric: { code: 'llm_tokens', version: 1, aggregation: 'sum' },
+  from: '2026-11-01T00:00:00.000Z',
+  to: '2026-11-04T00:00:00.000Z',
+};
+
+const ingestEventDoc = z.strictObject({
+  transaction_id: transactionIdSchema,
+  customer_external_id: customerExternalIdSchema,
+  code: metricCodeSchema,
+  timestamp: z.iso.datetime({ offset: true }).optional(),
+  properties: z.record(z.string(), z.unknown()),
+});
+
+const event = {
+  transaction_id: 'evt_01J9Z6',
+  customer_external_id: 'acme-prod',
+  code: 'llm_tokens',
+  timestamp: '2026-12-12T14:02:58.120Z',
+  properties: { tokens: 1250, model: 'large' },
+};
+
+const accepted: Response = {
+  description: 'Accepted events are durable in the event log; rejected ones are listed.',
+  schema: ingestResponse,
+  example: { accepted: 1, rejected: [] },
+};
+
+export const OPERATIONS: readonly Operation[] = [
+  {
+    method: 'post',
+    path: '/v1/events',
+    operationId: 'sendEvent',
+    summary: 'Send one usage event',
+    tag: 'Ingestion',
+    scope: 'ingest',
+    requirements: ['FR-ING-01'],
+    service: 'ingest',
+    body: { schema: ingestEventDoc, example: event },
+    responses: { 202: accepted },
+    problems: ['invalid_request', 'payload_too_large'],
+  },
+  {
+    method: 'post',
+    path: '/v1/events/batch',
+    operationId: 'sendEventBatch',
+    summary: 'Send up to 1,000 usage events',
+    tag: 'Ingestion',
+    scope: 'ingest',
+    requirements: ['FR-ING-02'],
+    service: 'ingest',
+    body: {
+      schema: z.strictObject({ events: z.array(ingestEventDoc).min(1).max(1000) }),
+      example: { events: [event] },
+    },
+    responses: { 202: accepted },
+    problems: ['invalid_request', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/events/{transaction_id}',
+    operationId: 'getEvent',
+    summary: 'What happened to one event: counted, rejected or pending (ADR-019)',
+    tag: 'Ingestion',
+    scope: 'admin',
+    requirements: ['FR-ING-10'],
+    service: 'api',
+    parameters: [
+      {
+        name: 'transaction_id',
+        in: 'path',
+        description: 'The event transaction_id.',
+        required: true,
+        schema: transactionIdSchema,
+        example: 'evt_01J9Z6',
+      },
+    ],
+    responses: {
+      200: {
+        description: 'The event status.',
+        schema: eventLookupResponse,
+        example: {
+          transaction_id: 'evt_01J9Z6',
+          status: 'counted',
+          customer: { id: ID, external_id: 'acme-prod' },
+          timestamp: '2026-12-12T14:02:58.120Z',
+          first_seen_at: '2026-12-12T14:02:58.300Z',
+          duplicate_count: 0,
+          last_duplicate_at: null,
+          event: {
+            code: 'llm_tokens',
+            received_at: '2026-12-12T14:02:58.300Z',
+            stored_at: '2026-12-12T14:02:59.010Z',
+            properties: { tokens: 1250, model: 'large' },
+          },
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}/usage/daily',
+    operationId: 'getUsageDaily',
+    summary: 'Daily usage of one metric over a date range',
+    tag: 'Usage',
+    scope: 'admin',
+    requirements: ['FR-USG-03'],
+    service: 'api',
+    parameters: USAGE_PARAMS,
+    responses: {
+      200: {
+        description:
+          'Every UTC day of the range, 0 for days without matching events. For max and unique_count the days do not add up to a period.',
+        schema: usageDailyResponse,
+        example: {
+          ...usageHeadExample,
+          data: [
+            { day: '2026-11-01', quantity: '1250000' },
+            { day: '2026-11-02', quantity: '0' },
+            { day: '2026-11-03', quantity: '980500' },
+          ],
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}/usage/breakdown',
+    operationId: 'getUsageBreakdown',
+    summary: 'Usage of one metric grouped by one event property',
+    tag: 'Usage',
+    scope: 'admin',
+    requirements: ['FR-USG-04'],
+    service: 'api',
+    parameters: [
+      ...USAGE_PARAMS,
+      {
+        name: 'group_by',
+        in: 'query',
+        description: 'The event property to group by.',
+        required: true,
+        schema: propertyNameSchema,
+        example: 'model',
+      },
+    ],
+    responses: {
+      200: {
+        description: 'The 50 largest groups, largest first; everything else in `other`.',
+        schema: usageBreakdownResponse,
+        example: {
+          ...usageHeadExample,
+          group_by: 'model',
+          groups: [
+            { value: 'large', quantity: '1900000', matched_events: 1520, ignored_events: 0 },
+            { value: 'xl', quantity: '330500', matched_events: 120, ignored_events: 2 },
+          ],
+          other: null,
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/metrics',
+    operationId: 'createMetric',
+    summary: 'Create a metric (version 1)',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: ['FR-MET-01', 'FR-MET-02', 'FR-MET-03'],
+    service: 'api',
+    idempotent: true,
+    body: {
+      schema: createMetricSchema,
+      example: {
+        code: 'llm_tokens',
+        name: 'LLM tokens',
+        aggregation: 'sum',
+        property: 'tokens',
+        filters: [{ property: 'model', op: 'in', values: ['large', 'xl'] }],
+      },
+    },
+    responses: {
+      201: { description: 'The new metric.', schema: metricResponse, example: llmTokensMetric },
+    },
+    problems: ['invalid_request', 'already_exists', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/metrics',
+    operationId: 'listMetrics',
+    summary: 'List metrics by code',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: PAGE_PARAMS,
+    responses: {
+      200: {
+        description: 'One page.',
+        schema: metricListResponse,
+        example: { data: [llmTokensMetric], next_cursor: null },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'get',
+    path: '/v1/metrics/{code}',
+    operationId: 'getMetric',
+    summary: 'Read a metric with its versions',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: [codeParam('metric', 'llm_tokens')],
+    responses: {
+      200: { description: 'The metric.', schema: metricResponse, example: llmTokensMetric },
+    },
+    problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/metrics/{code}/versions',
+    operationId: 'createMetricVersion',
+    summary: 'New metric version (aggregation, property or filters change)',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: ['FR-MET-05'],
+    service: 'api',
+    idempotent: true,
+    parameters: [codeParam('metric', 'llm_tokens')],
+    body: { schema: metricDefinitionSchema, example: { aggregation: 'sum', property: 'tokens' } },
+    responses: {
+      201: {
+        description: 'The metric with the new version.',
+        schema: metricResponse,
+        example: llmTokensMetric,
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'post',
+    path: '/v1/metrics/{code}/preview',
+    operationId: 'previewMetric',
+    summary: 'Run a draft definition over the last 7 days of events, no save',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: [codeParam('metric', 'llm_tokens')],
+    body: { schema: metricDefinitionSchema, example: { aggregation: 'sum', property: 'tokens' } },
+    responses: {
+      200: {
+        description: 'The tenant-wide aggregate and the 20 newest events with their status.',
+        schema: metricPreviewResponse,
+        example: {
+          code: 'llm_tokens',
+          from: '2026-12-05T14:03:00.000Z',
+          to: T,
+          matched_events: 2,
+          quantity: '1340',
+          ignored_events: 1,
+          sample: [
+            {
+              transaction_id: 'evt_01J9Z6',
+              timestamp: '2026-12-12T14:02:58.120Z',
+              status: 'counted',
+              properties: { tokens: 1250, model: 'large' },
+            },
+            {
+              transaction_id: 'evt_01J9Z5',
+              timestamp: '2026-12-12T14:01:12.000Z',
+              status: 'ignored',
+              properties: { tokens: 'n/a', model: 'large' },
+            },
+          ],
+        },
+      },
+    },
+    problems: ['invalid_request', 'payload_too_large'],
+  },
+  {
+    method: 'post',
+    path: '/v1/plans',
+    operationId: 'createPlan',
+    summary: 'Create a plan with charges (version 1)',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: ['FR-PLN-01', 'FR-PLN-02', 'FR-PLN-03', 'FR-PLN-04', 'FR-PLN-05'],
+    service: 'api',
+    idempotent: true,
+    body: { schema: createPlanSchema, example: proPlanRequest },
+    responses: { 201: { description: 'The new plan.', schema: planResponse, example: proPlan } },
+    problems: [
+      'invalid_request',
+      'already_exists',
+      'invalid_charge_config',
+      'unknown_metric',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'get',
+    path: '/v1/plans',
+    operationId: 'listPlans',
+    summary: 'List plans by code',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: PAGE_PARAMS,
+    responses: {
+      200: {
+        description: 'One page.',
+        schema: planListResponse,
+        example: { data: [proPlan], next_cursor: null },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'get',
+    path: '/v1/plans/{code}',
+    operationId: 'getPlan',
+    summary: 'Read a plan: latest version and history',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: [codeParam('plan', 'pro')],
+    responses: { 200: { description: 'The plan.', schema: planResponse, example: proPlan } },
+    problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/plans/{code}/versions',
+    operationId: 'createPlanVersion',
+    summary: 'New plan version; subscriptions stay on theirs until migrated',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: ['FR-PLN-06'],
+    service: 'api',
+    idempotent: true,
+    parameters: [codeParam('plan', 'pro')],
+    body: {
+      schema: planVersionSchema,
+      example: { base_fee: '59.00', charges: proPlanRequest.charges },
+    },
+    responses: {
+      201: {
+        description: 'The plan with the new version.',
+        schema: planResponse,
+        example: proPlan,
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'invalid_charge_config',
+      'unknown_metric',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/pricing/preview',
+    operationId: 'previewPricing',
+    summary: 'Price draft charges at given quantities, with breakdown',
+    tag: 'Catalog',
+    scope: 'admin',
+    requirements: ['FR-PLN-07'],
+    service: 'api',
+    body: {
+      schema: pricingPreviewSchema,
+      example: {
+        base_fee: '49.00',
+        charges: [{ ...proPlanRequest.charges[0], quantity: '21450000' }],
+      },
+    },
+    responses: {
+      200: {
+        description: 'Each charge priced as on an invoice, the base fee and the total.',
+        schema: pricingPreviewResponse,
+        example: {
+          charges: [
+            {
+              position: 0,
+              metric_code: 'llm_tokens',
+              model: 'graduated',
+              quantity: '21450000',
+              free_units: '100000',
+              billable_quantity: '21350000',
+              amount_exact: '53.7',
+              amount_cents: 5370,
+              amount: '53.70',
+              breakdown: [
+                {
+                  from: '0',
+                  to: '1000000',
+                  units: '1000000',
+                  unit_price: '0.000004',
+                  flat_fee: '0',
+                  subtotal: '4',
+                },
+                {
+                  from: '1000000',
+                  to: '10000000',
+                  units: '9000000',
+                  unit_price: '0.000003',
+                  flat_fee: '0',
+                  subtotal: '27',
+                },
+                {
+                  from: '10000000',
+                  to: null,
+                  units: '11350000',
+                  unit_price: '0.000002',
+                  flat_fee: '0',
+                  subtotal: '22.7',
+                },
+              ],
+            },
+          ],
+          base_fee_cents: 4900,
+          base_fee: '49.00',
+          total_cents: 10270,
+          total: '102.70',
+          curve: null,
+        },
+      },
+    },
+    problems: ['invalid_request', 'invalid_charge_config', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/health/live',
+    operationId: 'live',
+    summary: 'Liveness',
+    tag: 'Health',
+    scope: 'public',
+    requirements: [],
+    service: 'api',
+    responses: {
+      200: { description: 'The process is up.', schema: healthResponse, example: { status: 'ok' } },
+    },
+    problems: [],
+  },
+  {
+    method: 'get',
+    path: '/health/ready',
+    operationId: 'ready',
+    summary: 'Readiness: PostgreSQL, ClickHouse, Redis and Redpanda answer',
+    tag: 'Health',
+    scope: 'public',
+    requirements: [],
+    service: 'api',
+    responses: {
+      200: { description: 'Ready.', schema: healthResponse, example: { status: 'ready' } },
+      503: {
+        description: 'A dependency does not answer.',
+        schema: healthResponse,
+        example: { status: 'unavailable' },
+      },
+    },
+    problems: [],
+  },
+];
+
+type JsonSchema = Record<string, unknown>;
+
+/** Response bodies used by several operations live once under components.schemas. */
+const COMPONENTS = new Map<z.ZodType, string>([
+  [problemResponse, 'Problem'],
+  [ingestResponse, 'IngestResponse'],
+  [eventLookupResponse, 'EventLookup'],
+  [metricResponse, 'Metric'],
+  [metricListResponse, 'MetricList'],
+  [metricPreviewResponse, 'MetricPreview'],
+  [planResponse, 'Plan'],
+  [planListResponse, 'PlanList'],
+  [pricingPreviewResponse, 'PricingPreview'],
+  [usageDailyResponse, 'UsageDaily'],
+  [usageBreakdownResponse, 'UsageBreakdown'],
+  [healthResponse, 'Health'],
+]);
+
+function responseSchema(schema: z.ZodType): JsonSchema {
+  const name = COMPONENTS.get(schema);
+  return name === undefined
+    ? jsonSchema(schema, 'output')
+    : { $ref: `#/components/schemas/${name}` };
+}
+
+function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
+  // The document declares its own dialect, so each schema's $schema line is dropped.
+  const generated: JsonSchema = { ...z.toJSONSchema(schema, { io, unrepresentable: 'any' }) };
+  delete generated['$schema'];
+  return generated;
+}
+
+const ERRORS: Record<string, { status: number; title: string }> = {
+  ...INGEST_ERRORS,
+  ...API_ERRORS,
+};
+
+function problemExample(code: string): JsonSchema {
+  const known = ERRORS[code] ?? { status: 422, title: 'Request cannot be processed' };
+  return {
+    type: `${ERROR_TYPE}${code}`,
+    title: known.title,
+    status: known.status,
+    code,
+    request_id: 'req_7c1e2b9d',
+  };
+}
+
+function problemsOf(operation: Operation): Record<string, unknown> {
+  const codes = [
+    ...operation.problems,
+    ...(operation.scope === 'public' ? [] : ['unauthorized', 'rate_limited']),
+    ...(operation.scope === 'admin' ? ['insufficient_scope'] : []),
+    ...(operation.scope === 'public' ? [] : ['internal_error']),
+  ];
+  const byStatus = new Map<number, string[]>();
+  for (const code of codes) {
+    const status = ERRORS[code]?.status ?? 422;
+    byStatus.set(status, [...(byStatus.get(status) ?? []), code]);
+  }
+  const responses: Record<string, unknown> = {};
+  for (const [status, list] of [...byStatus.entries()].sort(([a], [b]) => a - b)) {
+    responses[String(status)] = {
+      description: `Problem: ${list.map((c) => `\`${c}\``).join(', ')}`,
+      ...(status === 429 ? { headers: { 'Retry-After': { schema: { type: 'integer' } } } } : {}),
+      content: {
+        'application/problem+json': {
+          schema: { $ref: '#/components/schemas/Problem' },
+          examples: Object.fromEntries(list.map((c) => [c, { value: problemExample(c) }])),
+        },
+      },
+    };
+  }
+  return responses;
+}
+
+function operationObject(operation: Operation): JsonSchema {
+  const parameters = [
+    ...(operation.parameters ?? []).map((p) => ({
+      name: p.name,
+      in: p.in,
+      description: p.description,
+      required: p.required,
+      schema: jsonSchema(p.schema, 'input'),
+      ...(p.example === undefined ? {} : { example: p.example }),
+    })),
+    ...(operation.idempotent === true
+      ? [
+          {
+            name: 'Idempotency-Key',
+            in: 'header',
+            description: 'Kept 24 h; the same key with another body is 422 idempotency_key_reused.',
+            required: false,
+            schema: { type: 'string', maxLength: 255 },
+          },
+        ]
+      : []),
+  ];
+  const responses: Record<string, unknown> = {};
+  for (const [status, response] of Object.entries(operation.responses)) {
+    responses[status] = {
+      description: response.description,
+      content: {
+        'application/json': {
+          schema: responseSchema(response.schema),
+          example: response.example,
+        },
+      },
+    };
+  }
+  return {
+    operationId: operation.operationId,
+    summary: operation.summary,
+    tags: [operation.tag],
+    ...(operation.requirements.length > 0
+      ? { description: `Requirements: ${operation.requirements.join(', ')}.` }
+      : {}),
+    security:
+      operation.scope === 'public'
+        ? []
+        : [{ [operation.scope === 'admin' ? 'adminKey' : 'ingestKey']: [] }],
+    ...(parameters.length > 0 ? { parameters } : {}),
+    ...(operation.body === undefined
+      ? {}
+      : {
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: jsonSchema(operation.body.schema, 'input'),
+                example: operation.body.example,
+              },
+            },
+          },
+        }),
+    responses: { ...responses, ...problemsOf(operation) },
+  };
+}
+
+export function buildOpenApi(): JsonSchema {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const operation of OPERATIONS) {
+    paths[operation.path] = {
+      ...paths[operation.path],
+      [operation.method]: operationObject(operation),
+    };
+  }
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'Meterline API',
+      version: '1.0.0',
+      description:
+        'Usage-based billing: ingest usage events, meter them, price them against plans. Prices and quantities are decimal strings; amounts are integer cents plus a formatted string (LLD 6 §1). Errors are RFC 9457 Problem Details.',
+    },
+    servers: [{ url: 'https://api.meterline.ibrahimhamdani.dev' }],
+    tags: [{ name: 'Ingestion' }, { name: 'Usage' }, { name: 'Catalog' }, { name: 'Health' }],
+    paths,
+    components: {
+      securitySchemes: {
+        adminKey: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'An `ml_admin_…` key: management API.',
+        },
+        ingestKey: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'An `ml_ingest_…` key: POST /v1/events* only.',
+        },
+      },
+      schemas: Object.fromEntries(
+        [...COMPONENTS].map(([schema, name]) => [name, jsonSchema(schema, 'output')]),
+      ),
+    },
+  };
+}

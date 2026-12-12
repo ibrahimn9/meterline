@@ -11,7 +11,8 @@ import { connectRedis } from '@meterline/redis';
 import type { Redis } from '@meterline/redis';
 import type { INestApplication } from '@nestjs/common';
 import type { NodeAdapter } from '@nestjs/platform-node';
-import { inject } from 'vitest';
+import { OPERATIONS, problemResponse } from '@meterline/contracts';
+import { expect, inject } from 'vitest';
 
 import { createApiApp } from '../src/app.ts';
 import { wireApi } from '../src/wire.ts';
@@ -46,8 +47,46 @@ export interface ApiHarness {
     method: 'GET' | 'POST',
     url: string,
     options?: { token?: string; body?: unknown; headers?: Record<string, string> },
-  ): ReturnType<NodeAdapter['inject']>;
+  ): Promise<InjectedResponse>;
   close(): Promise<void>;
+}
+
+type InjectedResponse = Awaited<ReturnType<NodeAdapter['inject']>>;
+
+/**
+ * Every response an integration test receives is checked against the OpenAPI registry
+ * (NFR-DX-02): a documented status matches its schema, an error matches Problem Details, and
+ * any other status fails the test. The document therefore cannot drift from the api.
+ */
+function conformsToOpenApi(
+  method: string,
+  url: string,
+  status: number,
+  contentType: string | string[] | number | undefined,
+  body: string,
+): void {
+  const path = url.split('?')[0] ?? url;
+  const operation = OPERATIONS.find(
+    (op) =>
+      op.service === 'api' &&
+      op.method === method.toLowerCase() &&
+      new RegExp(`^${op.path.replaceAll(/\{[^}]+\}/g, '[^/]+')}$`).test(path),
+  );
+  // An undocumented route answers 404/405 through the problem filter; those are checked below.
+  if (status >= 400) {
+    expect(contentType, `${method} ${url} ${String(status)}`).toBe('application/problem+json');
+    const parsed = problemResponse.safeParse(JSON.parse(body));
+    expect(parsed.error, `${method} ${url} ${String(status)}`).toBeUndefined();
+    return;
+  }
+  expect(operation, `${method} ${url} is not in the OpenAPI registry`).toBeDefined();
+  const response = operation?.responses[status];
+  expect(response, `${method} ${url} answered an undocumented ${String(status)}`).toBeDefined();
+  const parsed = response?.schema.safeParse(JSON.parse(body));
+  expect(
+    parsed?.error,
+    `${method} ${url} ${String(status)} does not match its schema`,
+  ).toBeUndefined();
 }
 
 /** The api on its own databases and topic, as main.ts wires it. */
@@ -112,8 +151,8 @@ export async function startApi(): Promise<ApiHarness> {
         await addKey(seeded.tenantId, 'admin', adminKey);
         return { ...seeded, adminKey };
       },
-      request(method, url, options = {}) {
-        return adapter.inject({
+      async request(method, url, options = {}) {
+        const res = await adapter.inject({
           method,
           url,
           ...(options.body === undefined
@@ -128,6 +167,8 @@ export async function startApi(): Promise<ApiHarness> {
             ...options.headers,
           },
         });
+        conformsToOpenApi(method, url, res.statusCode, res.headers['content-type'], res.body);
+        return res;
       },
       close,
     };

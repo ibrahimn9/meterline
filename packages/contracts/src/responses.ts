@@ -1,0 +1,221 @@
+/**
+ * Response bodies of the management API, as zod schemas: they document the responses in the
+ * OpenAPI file (NFR-DX-02), and the integration tests parse real responses with them so the
+ * document cannot drift from what the API sends.
+ */
+import { z } from 'zod';
+
+const iso = z.iso.datetime({ offset: false, precision: 3 });
+const decimal = z.string().regex(/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/);
+const uuid = z.uuid();
+/**
+ * Integer cents of any size: written with every digit (ADR-004), so beyond 2^53 a client needs a
+ * big-integer JSON parser. JSON.parse gives an integral (if rounded) number for those.
+ */
+const cents = z
+  .number()
+  .refine(Number.isInteger, 'must be an integer')
+  .meta({ description: 'Integer cents, exact; may exceed 2^53.' });
+
+export const problemResponse = z.object({
+  type: z.url(),
+  title: z.string(),
+  status: z.int(),
+  detail: z.string().optional(),
+  code: z.string(),
+  request_id: z.string(),
+  errors: z.array(z.object({ pointer: z.string(), message: z.string() })).optional(),
+});
+
+export const ingestResponse = z.object({
+  accepted: z.int(),
+  rejected: z.array(
+    z.object({
+      index: z.int(),
+      transaction_id: z.string().nullable(),
+      reason: z.enum([
+        'unknown_customer',
+        'invalid_timestamp',
+        'payload_too_large',
+        'invalid_schema',
+      ]),
+      detail: z.string().optional(),
+    }),
+  ),
+});
+
+const customerRef = z.object({ id: uuid, external_id: z.string() });
+
+/** ADR-019: counted, rejected or pending; the stored properties are the event's own JSON. */
+export const eventLookupResponse = z.discriminatedUnion('status', [
+  z.object({ transaction_id: z.string(), status: z.literal('pending') }),
+  z.object({
+    transaction_id: z.string(),
+    status: z.literal('rejected'),
+    rejections: z.array(
+      z.object({ stage: z.enum(['ingest', 'sink']), reason: z.string(), rejected_at: iso }),
+    ),
+  }),
+  z.object({
+    transaction_id: z.string(),
+    status: z.literal('counted'),
+    customer: customerRef,
+    timestamp: iso,
+    first_seen_at: iso,
+    duplicate_count: z.int(),
+    last_duplicate_at: iso.nullable(),
+    event: z
+      .object({
+        code: z.string(),
+        received_at: iso,
+        stored_at: iso,
+        properties: z.record(z.string(), z.unknown()),
+      })
+      .nullable(),
+  }),
+]);
+
+const metricVersion = z.object({
+  id: uuid,
+  version: z.int(),
+  aggregation: z.enum(['count', 'sum', 'max', 'unique_count']),
+  property: z.string().nullable(),
+  filters: z.array(
+    z.object({ property: z.string(), op: z.enum(['eq', 'in']), values: z.array(z.string()) }),
+  ),
+  created_at: iso,
+});
+
+export const metricResponse = z.object({
+  id: uuid,
+  code: z.string(),
+  name: z.string(),
+  created_at: iso,
+  current_version: metricVersion.nullable(),
+  versions: z.array(metricVersion),
+});
+
+const page = <T extends z.ZodType>(item: T) =>
+  z.object({ data: z.array(item), next_cursor: z.string().nullable() });
+
+export const metricListResponse = page(metricResponse);
+
+export const metricPreviewResponse = z.object({
+  code: z.string(),
+  from: iso,
+  to: iso,
+  matched_events: z.int(),
+  quantity: decimal,
+  ignored_events: z.int(),
+  sample: z.array(
+    z.object({
+      transaction_id: z.string(),
+      timestamp: iso,
+      status: z.enum(['counted', 'filtered_out', 'ignored']),
+      properties: z.record(z.string(), z.unknown()),
+    }),
+  ),
+});
+
+const tier = z.object({
+  up_to: decimal.nullable(),
+  unit_price: decimal,
+  flat_fee: decimal.optional(),
+});
+const charge = z.object({
+  id: uuid,
+  position: z.int(),
+  metric_code: z.string(),
+  metric_version: z.int(),
+  model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
+  free_units: decimal,
+  config: z.union([
+    z.object({ amount: decimal }),
+    z.object({ unit_price: decimal }),
+    z.object({ tiers: z.array(tier) }),
+    z.object({ package_size: decimal, package_price: decimal }),
+  ]),
+});
+const planVersion = z.object({
+  id: uuid,
+  version: z.int(),
+  base_fee: decimal,
+  created_at: iso,
+  charges: z.array(charge),
+});
+
+export const planResponse = z.object({
+  id: uuid,
+  code: z.string(),
+  name: z.string(),
+  currency: z.literal('EUR'),
+  interval: z.literal('monthly'),
+  created_at: iso,
+  current_version: planVersion.nullable(),
+  versions: z.array(planVersion),
+});
+
+export const planListResponse = page(planResponse);
+
+const breakdownRow = z.object({
+  from: decimal,
+  to: decimal.nullable(),
+  units: decimal,
+  unit_price: decimal,
+  flat_fee: decimal,
+  subtotal: decimal,
+});
+
+export const pricingPreviewResponse = z.object({
+  charges: z.array(
+    z.object({
+      position: z.int(),
+      metric_code: z.string().nullable(),
+      model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
+      quantity: decimal,
+      free_units: decimal,
+      billable_quantity: decimal,
+      amount_exact: decimal,
+      amount_cents: cents,
+      amount: decimal,
+      breakdown: z.array(breakdownRow),
+    }),
+  ),
+  base_fee_cents: cents,
+  base_fee: decimal,
+  total_cents: cents,
+  total: decimal,
+  curve: z
+    .object({
+      charge: z.int(),
+      points: z.array(z.object({ quantity: decimal, amount_cents: cents, amount: decimal })),
+    })
+    .nullable(),
+});
+
+const usageHead = {
+  customer: customerRef,
+  metric: z.object({
+    code: z.string(),
+    version: z.int(),
+    aggregation: z.enum(['count', 'sum', 'max', 'unique_count']),
+  }),
+  from: iso,
+  to: iso,
+};
+
+export const usageDailyResponse = z.object({
+  ...usageHead,
+  data: z.array(z.object({ day: z.iso.date(), quantity: decimal })),
+});
+
+const aggregate = { quantity: decimal, matched_events: z.int(), ignored_events: z.int() };
+
+export const usageBreakdownResponse = z.object({
+  ...usageHead,
+  group_by: z.string(),
+  groups: z.array(z.object({ value: z.string(), ...aggregate })),
+  other: z.object(aggregate).nullable(),
+});
+
+export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

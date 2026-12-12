@@ -13,6 +13,7 @@
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
+    "openapi:generate": "node packages/contracts/scripts/generate-openapi.ts && prettier --write packages/contracts/openapi.json",
     "test:unit": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration",
     "secrets:scan": "sh scripts/gitleaks.sh",

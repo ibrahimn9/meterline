@@ -29,51 +29,45 @@ const tierSchema = z.strictObject({
 const tiersSchema = z.array(tierSchema).min(1).max(PLAN_LIMITS.maxTiers);
 
 /** BR-30 to BR-34: one config shape per model. */
-export const chargeConfigFields = z.discriminatedUnion('model', [
-  z.strictObject({ model: z.literal('flat'), config: z.strictObject({ amount: priceSchema }) }),
-  z.strictObject({
-    model: z.literal('per_unit'),
-    config: z.strictObject({ unit_price: priceSchema }),
-  }),
-  z.strictObject({ model: z.literal('graduated'), config: z.strictObject({ tiers: tiersSchema }) }),
-  z.strictObject({ model: z.literal('volume'), config: z.strictObject({ tiers: tiersSchema }) }),
-  z.strictObject({
-    model: z.literal('package'),
-    config: z.strictObject({ package_size: quantitySchema, package_price: priceSchema }),
-  }),
-]);
+const CONFIGS = {
+  flat: z.strictObject({ amount: priceSchema }),
+  per_unit: z.strictObject({ unit_price: priceSchema }),
+  graduated: z.strictObject({ tiers: tiersSchema }),
+  volume: z.strictObject({ tiers: tiersSchema }),
+  package: z.strictObject({ package_size: quantitySchema, package_price: priceSchema }),
+};
+
+/**
+ * `fields` plus a model and its config, one branch per model: an unknown model is reported at
+ * /model and a config's problems under /config, and the OpenAPI document shows each shape.
+ */
+function withModel<F extends z.ZodRawShape>(fields: F) {
+  return z.discriminatedUnion('model', [
+    z.strictObject({ ...fields, model: z.literal('flat'), config: CONFIGS.flat }),
+    z.strictObject({ ...fields, model: z.literal('per_unit'), config: CONFIGS.per_unit }),
+    z.strictObject({ ...fields, model: z.literal('graduated'), config: CONFIGS.graduated }),
+    z.strictObject({ ...fields, model: z.literal('volume'), config: CONFIGS.volume }),
+    z.strictObject({ ...fields, model: z.literal('package'), config: CONFIGS.package }),
+  ]);
+}
+
+export const chargeConfigFields = withModel({});
 
 export type ChargeConfigRequest = z.output<typeof chargeConfigFields>;
 
-/**
- * A charge (FR-PLN-02): metric, free units, model and config. The config is checked against its
- * model's shape after the model itself, so its errors point under /config.
- */
-export const chargeRequestSchema = z
-  .strictObject({
-    metric_code: metricCodeSchema,
-    /** Default: the metric's current version when the plan version is created. */
-    metric_version: z.int().min(1).max(2_147_483_647).optional(),
-    /** BR-36: subtracted before pricing. */
-    free_units: quantitySchema.optional(),
-    model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
-    config: z.unknown(),
-  })
-  .transform((value, ctx) => {
-    const parsed = chargeConfigFields.safeParse({ model: value.model, config: value.config });
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
-      }
-      return z.NEVER;
-    }
-    return {
-      metricCode: value.metric_code,
-      metricVersion: value.metric_version ?? null,
-      freeUnits: value.free_units ?? '0',
-      ...parsed.data,
-    };
-  });
+/** A charge (FR-PLN-02): metric, free units, model and config. */
+export const chargeRequestSchema = withModel({
+  metric_code: metricCodeSchema,
+  /** Default: the metric's current version when the plan version is created. */
+  metric_version: z.int().min(1).max(2_147_483_647).optional(),
+  /** BR-36: subtracted before pricing. */
+  free_units: quantitySchema.optional(),
+}).transform(({ metric_code, metric_version, free_units, ...charge }) => ({
+  ...charge,
+  metricCode: metric_code,
+  metricVersion: metric_version ?? null,
+  freeUnits: free_units ?? '0',
+}));
 
 export type ChargeRequest = z.output<typeof chargeRequestSchema>;
 
@@ -127,30 +121,16 @@ export type CreatePlanRequest = z.output<typeof createPlanSchema>;
 export type PlanVersionRequest = z.output<typeof planVersionSchema>;
 
 /** A draft charge priced at one quantity (FR-PLN-07); the metric code is only a label. */
-const previewChargeSchema = z
-  .strictObject({
-    metric_code: metricCodeSchema.optional(),
-    free_units: quantitySchema.optional(),
-    /** The period aggregate to price. */
-    quantity: quantitySchema,
-    model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
-    config: z.unknown(),
-  })
-  .transform((value, ctx) => {
-    const parsed = chargeConfigFields.safeParse({ model: value.model, config: value.config });
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
-      }
-      return z.NEVER;
-    }
-    return {
-      metricCode: value.metric_code ?? null,
-      freeUnits: value.free_units ?? '0',
-      quantity: value.quantity,
-      ...parsed.data,
-    };
-  });
+const previewChargeSchema = withModel({
+  metric_code: metricCodeSchema.optional(),
+  free_units: quantitySchema.optional(),
+  /** The period aggregate to price. */
+  quantity: quantitySchema,
+}).transform(({ metric_code, free_units, ...charge }) => ({
+  ...charge,
+  metricCode: metric_code ?? null,
+  freeUnits: free_units ?? '0',
+}));
 
 /**
  * POST /v1/pricing/preview (FR-PLN-07, blueprint S5): a draft plan's charges each priced at a

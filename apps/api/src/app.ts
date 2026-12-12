@@ -99,24 +99,27 @@ function nestLogger(logger: Logger): LoggerService {
   };
 }
 
+/** Every controller the api serves; the route test checks each route against the OpenAPI registry. */
+export const API_CONTROLLERS = [
+  EventsController,
+  MetricsController,
+  PlansController,
+  PricingController,
+  UsageController,
+  HealthController,
+];
+
 export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
   // Nest 12 declares its options as a class; build a real instance rather than a look-alike.
   const options = Object.assign(new NestApplicationContextOptions(), {
-    // Bodies are read raw by the endpoints that take one, so decimal text is never parsed as a
-    // float (ADR-004); none of the endpoints so far takes a body.
+    // Bodies are read raw by the endpoints that take one (http/body.ts), so decimal text is never
+    // parsed as a float (ADR-004).
     bodyParser: false,
     logger: nestLogger(wired.logger),
   });
   const app = await NestFactory.create(
     {
-      controllers: [
-        EventsController,
-        MetricsController,
-        PlansController,
-        PricingController,
-        UsageController,
-        HealthController,
-      ],
+      controllers: API_CONTROLLERS,
       providers: [{ provide: WIRED, useValue: wired }],
     },
     // The router's default refuses parameters over 100 characters before any guard runs; ids go

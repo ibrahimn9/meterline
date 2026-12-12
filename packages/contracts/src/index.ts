@@ -1,4 +1,3 @@
-// TODO(M3): generate the OpenAPI document from these schemas when apps/api adds the management API.
 export {
   checkEvent,
   customerExternalIdSchema,
@@ -58,3 +57,19 @@ export type {
   PlanVersionRequest,
   PricingPreviewRequest,
 } from './plans.ts';
+export { buildOpenApi, OPERATIONS } from './openapi.ts';
+export type { Operation } from './openapi.ts';
+export {
+  eventLookupResponse,
+  healthResponse,
+  ingestResponse,
+  metricListResponse,
+  metricPreviewResponse,
+  metricResponse,
+  planListResponse,
+  planResponse,
+  pricingPreviewResponse,
+  problemResponse,
+  usageBreakdownResponse,
+  usageDailyResponse,
+} from './responses.ts';
