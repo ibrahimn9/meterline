@@ -42,3 +42,30 @@ export {
   insertRejections,
 } from './inserts.ts';
 export type { EventRow, RejectionRow } from './inserts.ts';
+export {
+  BREAKDOWN_GROUPS,
+  compileAggregate,
+  compileBreakdown,
+  compileBreakdownRest,
+  compileDaily,
+  compileEventLookup,
+  findEvent,
+  InvalidMetricDefinitionError,
+  queryAggregate,
+  queryBreakdown,
+  queryDaily,
+} from './usage.ts';
+export type {
+  Aggregation,
+  BreakdownGroup,
+  CompiledQuery,
+  DailyUsage,
+  DecimalString,
+  EventKey,
+  MetricDefinition,
+  MetricFilter,
+  StoredEvent,
+  UsageAggregate,
+  UsageBreakdown,
+  UsageScope,
+} from './usage.ts';
