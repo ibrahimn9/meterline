@@ -103,6 +103,21 @@ export async function liveSubscriptionOf(
   return row ? subscription(row) : null;
 }
 
+/** The live subscription of each of these customers that has one, in one query (FR-UI-02). */
+export async function liveSubscriptionsOf(
+  tx: Tx,
+  tenantId: string,
+  customerIds: readonly string[],
+): Promise<Map<string, SubscriptionRecord>> {
+  if (customerIds.length === 0) return new Map();
+  const { rows } = await tx.query<SubscriptionRow>(
+    `${SELECT} WHERE s.tenant_id = $1 AND s.customer_id = ANY($2::uuid[])
+       AND s.status IN ('pending', 'active', 'terminating')`,
+    [tenantId, customerIds],
+  );
+  return new Map(rows.map((row) => [row.customer_id, subscription(row)]));
+}
+
 export interface NewSubscription {
   customerId: string;
   planVersionId: string;

@@ -5863,7 +5863,18 @@
                       "has_payment_method": false,
                       "pii_erased_at": null,
                       "created_at": "2026-12-12T14:03:00.000Z",
-                      "updated_at": "2026-12-12T14:03:00.000Z"
+                      "updated_at": "2026-12-12T14:03:00.000Z",
+                      "subscription": {
+                        "id": "0193b2c4-0000-7000-8000-0000000000e1",
+                        "status": "active",
+                        "plan": {
+                          "code": "pro",
+                          "name": "Pro",
+                          "version": 2
+                        },
+                        "current_period_start": "2026-12-01T00:00:00.000Z",
+                        "current_period_end": "2027-01-01T00:00:00.000Z"
+                      }
                     }
                   ],
                   "next_cursor": null
@@ -6023,11 +6034,159 @@
         ],
         "responses": {
           "200": {
-            "description": "The customer.",
+            "description": "The customer with its live subscription, if any.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Customer"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "external_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": ["string", "null"]
+                    },
+                    "email": {
+                      "type": ["string", "null"]
+                    },
+                    "billing_address": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "line1": {
+                              "type": "string"
+                            },
+                            "line2": {
+                              "type": "string"
+                            },
+                            "city": {
+                              "type": "string"
+                            },
+                            "postal_code": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string"
+                            },
+                            "country": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["line1", "city", "country"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["active", "archived"]
+                    },
+                    "has_payment_method": {
+                      "type": "boolean"
+                    },
+                    "pii_erased_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "subscription": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["pending", "active", "terminating"]
+                            },
+                            "plan": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": ["code", "name", "version"],
+                              "additionalProperties": false
+                            },
+                            "current_period_start": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            "current_period_end": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "status",
+                            "plan",
+                            "current_period_start",
+                            "current_period_end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "external_id",
+                    "name",
+                    "email",
+                    "billing_address",
+                    "status",
+                    "has_payment_method",
+                    "pii_erased_at",
+                    "created_at",
+                    "updated_at",
+                    "subscription"
+                  ],
+                  "additionalProperties": false
                 },
                 "example": {
                   "id": "0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
@@ -6044,7 +6203,18 @@
                   "has_payment_method": false,
                   "pii_erased_at": null,
                   "created_at": "2026-12-12T14:03:00.000Z",
-                  "updated_at": "2026-12-12T14:03:00.000Z"
+                  "updated_at": "2026-12-12T14:03:00.000Z",
+                  "subscription": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000e1",
+                    "status": "active",
+                    "plan": {
+                      "code": "pro",
+                      "name": "Pro",
+                      "version": 2
+                    },
+                    "current_period_start": "2026-12-01T00:00:00.000Z",
+                    "current_period_end": "2027-01-01T00:00:00.000Z"
+                  }
                 }
               }
             }
@@ -9753,6 +9923,333 @@
                     }
                   ],
                   "next_cursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/invoices/summary": {
+      "get": {
+        "operationId": "getInvoiceSummary",
+        "summary": "Billed totals for a window, the window before it, per plan, and failed payments",
+        "tags": ["Invoices"],
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start (date or instant, UTC); default the first day of the current month.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-12-01"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End, exclusive; default now. At most 366 days after `from`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Issued invoices only: drafts and voided invoices are not billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "invoice_summary"
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "invoice_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "billed_cents": {
+                      "type": "number",
+                      "description": "Integer cents, exact; may exceed 2^53."
+                    },
+                    "billed": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+                    },
+                    "previous": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        "invoice_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "billed_cents": {
+                          "type": "number",
+                          "description": "Integer cents, exact; may exceed 2^53."
+                        },
+                        "billed": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+                        }
+                      },
+                      "required": ["from", "to", "invoice_count", "billed_cents", "billed"],
+                      "additionalProperties": false
+                    },
+                    "by_plan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "plan": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["code", "name"],
+                            "additionalProperties": false
+                          },
+                          "invoice_count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "billed_cents": {
+                            "type": "number",
+                            "description": "Integer cents, exact; may exceed 2^53."
+                          },
+                          "billed": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+                          }
+                        },
+                        "required": ["plan", "invoice_count", "billed_cents", "billed"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payment_failed": {
+                      "type": "object",
+                      "properties": {
+                        "invoice_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at_risk_cents": {
+                          "type": "number",
+                          "description": "Integer cents, exact; may exceed 2^53."
+                        },
+                        "at_risk": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+                        }
+                      },
+                      "required": ["invoice_count", "at_risk_cents", "at_risk"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "from",
+                    "to",
+                    "invoice_count",
+                    "billed_cents",
+                    "billed",
+                    "previous",
+                    "by_plan",
+                    "payment_failed"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "object": "invoice_summary",
+                  "from": "2026-12-01T00:00:00.000Z",
+                  "to": "2026-12-12T14:03:00.000Z",
+                  "invoice_count": 42,
+                  "billed_cents": 1824055,
+                  "billed": "18240.55",
+                  "previous": {
+                    "from": "2026-11-19T09:58:30.000Z",
+                    "to": "2026-12-01T00:00:00.000Z",
+                    "invoice_count": 37,
+                    "billed_cents": 1628600,
+                    "billed": "16286.00"
+                  },
+                  "by_plan": [
+                    {
+                      "plan": {
+                        "code": "pro",
+                        "name": "Pro"
+                      },
+                      "invoice_count": 30,
+                      "billed_cents": 1102000,
+                      "billed": "11020.00"
+                    }
+                  ],
+                  "payment_failed": {
+                    "invoice_count": 3,
+                    "at_risk_cents": 41200,
+                    "at_risk": "412.00"
+                  }
                 }
               }
             }
@@ -20192,6 +20689,63 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                },
+                "subscription": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["pending", "active", "terminating"]
+                        },
+                        "plan": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["code", "name", "version"],
+                          "additionalProperties": false
+                        },
+                        "current_period_start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        "current_period_end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "plan",
+                        "current_period_start",
+                        "current_period_end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -20204,7 +20758,8 @@
                 "has_payment_method",
                 "pii_erased_at",
                 "created_at",
-                "updated_at"
+                "updated_at",
+                "subscription"
               ],
               "additionalProperties": false
             }

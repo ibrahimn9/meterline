@@ -15,13 +15,15 @@ import {
   eraseCustomer,
   getCustomer,
   listCustomers,
+  liveSubscriptionOf,
+  liveSubscriptionsOf,
   recordAudit,
   setCustomerStatus,
   setStripeCustomerId,
   updateCustomer,
   upsertCustomer,
 } from '@meterline/db';
-import type { CustomerRecord, Tx } from '@meterline/db';
+import type { CustomerRecord, SubscriptionRecord, Tx } from '@meterline/db';
 import { stripeCustomerKey, StripeUnavailableError } from '@meterline/stripe';
 
 import { parseBody, readEmptyBody, readJsonBody } from '../http/body.ts';
@@ -45,6 +47,23 @@ export function renderCustomer(customer: CustomerRecord) {
     pii_erased_at: customer.piiErasedAt?.toISOString() ?? null,
     created_at: customer.createdAt.toISOString(),
     updated_at: customer.updatedAt.toISOString(),
+  };
+}
+
+/** Reads add the live subscription, so a customer list can show plans without more calls. */
+export function renderCustomerRead(customer: CustomerRecord, live: SubscriptionRecord | null) {
+  return {
+    ...renderCustomer(customer),
+    subscription:
+      live === null
+        ? null
+        : {
+            id: live.id,
+            status: live.status,
+            plan: { code: live.planCode, name: live.planName, version: live.planVersion },
+            current_period_start: live.currentPeriodStart.toISOString(),
+            current_period_end: live.currentPeriodEnd.toISOString(),
+          },
   };
 }
 
@@ -132,14 +151,16 @@ export class CustomersController {
     if (status !== null && status !== 'active' && status !== 'archived') {
       throw new ApiProblem('invalid_request', 'status must be active or archived');
     }
-    const { customers, hasMore } = await this.wired.db.withTenantTx(tenantId, (tx) =>
-      listCustomers(tx, tenantId, { q, status }, page),
-    );
+    const { customers, hasMore, live } = await this.wired.db.withTenantTx(tenantId, async (tx) => {
+      const found = await listCustomers(tx, tenantId, { q, status }, page);
+      const ids = found.customers.map((c) => c.id);
+      return { ...found, live: await liveSubscriptionsOf(tx, tenantId, ids) };
+    });
     const last = customers.at(-1);
     sendJson(res, {
       status: 200,
       body: JSON.stringify({
-        data: customers.map(renderCustomer),
+        data: customers.map((c) => renderCustomerRead(c, live.get(c.id) ?? null)),
         next_cursor: hasMore && last !== undefined ? encodeCursor(last.id) : null,
       }),
     });
@@ -153,12 +174,19 @@ export class CustomersController {
   ): Promise<void> {
     const { tenantId } = principalOf(req);
     const ref = parseCustomerRef(segment);
-    const customer =
+    const found =
       ref === null
         ? null
-        : await this.wired.db.withTenantTx(tenantId, (tx) => getCustomer(tx, tenantId, ref));
-    if (customer === null) throw notFound(segment);
-    sendJson(res, { status: 200, body: JSON.stringify(renderCustomer(customer)) });
+        : await this.wired.db.withTenantTx(tenantId, async (tx) => {
+            const customer = await getCustomer(tx, tenantId, ref);
+            if (customer === null) return null;
+            return { customer, live: await liveSubscriptionOf(tx, tenantId, customer.id) };
+          });
+    if (found === null) throw notFound(segment);
+    sendJson(res, {
+      status: 200,
+      body: JSON.stringify(renderCustomerRead(found.customer, found.live)),
+    });
   }
 
   /** FR-CUS-03. An erased customer's contact data is not entered again (NFR-PRIV-02). */

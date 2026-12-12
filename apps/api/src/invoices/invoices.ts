@@ -21,6 +21,7 @@ import {
   getCustomer,
   getInvoice,
   invoiceLines,
+  invoiceSummary,
   listInvoices,
   loadBillingPlan,
   markInvoicePaid,
@@ -67,6 +68,7 @@ const STATUSES: readonly InvoiceStatus[] = [
   'voided',
 ];
 const EXPANSIONS = new Set(['lines', 'customer']);
+const SUMMARY_MAX_MS = 366 * 86_400_000;
 
 /** numeric(38,12) as PostgreSQL prints it → canonical ("120.000000000000" → "120"). */
 function plain(value: string): string {
@@ -263,6 +265,59 @@ export class InvoicesController {
   }
 
   /** FR-INV-02: `?expand=lines` adds the lines, in position order. */
+  /**
+   * The overview's money figures (S1, design addition): issued invoices in [from, to), default
+   * the current UTC month so far, against the window of the same length before. Declared before
+   * `:id` so the router does not read "summary" as an invoice id.
+   */
+  @Get('summary')
+  async summary(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
+    const { tenantId } = principalOf(req);
+    const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
+    const nowMs = this.wired.clock.nowMs();
+    const now = new Date(nowMs);
+    const fromText = query.get('from');
+    const toText = query.get('to');
+    const fromMs =
+      fromText === null
+        ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+        : instantOf('from', fromText);
+    const toMs = toText === null ? nowMs + 1 : instantOf('to', toText);
+    if (toMs <= fromMs) throw new ApiProblem('invalid_request', 'to must be after from');
+    if (toMs - fromMs > SUMMARY_MAX_MS) {
+      throw new ApiProblem('invalid_request', 'the window may span at most 366 days');
+    }
+    const summary = await this.wired.db.withTenantTx(tenantId, (tx) =>
+      invoiceSummary(tx, tenantId, new Date(fromMs), new Date(toMs)),
+    );
+    const totals = (t: { invoiceCount: number; billedCents: bigint }) => ({
+      invoice_count: t.invoiceCount,
+      billed_cents: t.billedCents,
+      billed: euros(t.billedCents),
+    });
+    const body = {
+      object: 'invoice_summary',
+      from: new Date(fromMs).toISOString(),
+      to: new Date(toMs).toISOString(),
+      ...totals(summary.current),
+      previous: {
+        from: new Date(fromMs - (toMs - fromMs)).toISOString(),
+        to: new Date(fromMs).toISOString(),
+        ...totals(summary.previous),
+      },
+      by_plan: summary.byPlan.map((p) => ({
+        plan: { code: p.planCode, name: p.planName },
+        ...totals(p),
+      })),
+      payment_failed: {
+        invoice_count: summary.failed.invoiceCount,
+        at_risk_cents: summary.failed.atRiskCents,
+        at_risk: euros(summary.failed.atRiskCents),
+      },
+    };
+    sendJson(res, { status: 200, body: stringifyExact(body) });
+  }
+
   @Get(':id')
   async read(
     @Param('id') id: string,

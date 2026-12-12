@@ -26,6 +26,7 @@ import {
   creditNoteResponse,
   deletedResponse,
   customerListResponse,
+  customerReadResponse,
   customerResponse,
   customerUsageResponse,
   eventLookupResponse,
@@ -34,6 +35,7 @@ import {
   healthResponse,
   ingestResponse,
   invoiceListResponse,
+  invoiceSummaryResponse,
   invoiceResponse,
   invoiceVerificationResponse,
   loggedOutResponse,
@@ -317,6 +319,16 @@ const acmeCustomer = {
   pii_erased_at: null,
   created_at: T,
   updated_at: T,
+};
+const acmeCustomerRead = {
+  ...acmeCustomer,
+  subscription: {
+    id: '0193b2c4-0000-7000-8000-0000000000e1',
+    status: 'active',
+    plan: { code: 'pro', name: 'Pro', version: 2 },
+    current_period_start: '2026-12-01T00:00:00.000Z',
+    current_period_end: '2027-01-01T00:00:00.000Z',
+  },
 };
 
 const proSubscription = {
@@ -1091,7 +1103,7 @@ export const OPERATIONS: readonly Operation[] = [
       200: {
         description: 'One page.',
         schema: customerListResponse,
-        example: { data: [acmeCustomer], next_cursor: null },
+        example: { data: [acmeCustomerRead], next_cursor: null },
       },
     },
     problems: ['invalid_request'],
@@ -1107,7 +1119,11 @@ export const OPERATIONS: readonly Operation[] = [
     service: 'api',
     parameters: [CUSTOMER_PARAM],
     responses: {
-      200: { description: 'The customer.', schema: customerResponse, example: acmeCustomer },
+      200: {
+        description: 'The customer with its live subscription, if any.',
+        schema: customerReadResponse,
+        example: acmeCustomerRead,
+      },
     },
     problems: ['not_found'],
   },
@@ -1475,6 +1491,64 @@ export const OPERATIONS: readonly Operation[] = [
         description: 'One page, without lines.',
         schema: invoiceListResponse,
         example: { data: [acmeInvoice], next_cursor: null },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'get',
+    path: '/v1/invoices/summary',
+    operationId: 'getInvoiceSummary',
+    summary: 'Billed totals for a window, the window before it, per plan, and failed payments',
+    tag: 'Invoices',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    parameters: [
+      {
+        name: 'from',
+        in: 'query',
+        description: 'Start (date or instant, UTC); default the first day of the current month.',
+        required: false,
+        schema: z.string(),
+        example: '2026-12-01',
+      },
+      {
+        name: 'to',
+        in: 'query',
+        description: 'End, exclusive; default now. At most 366 days after `from`.',
+        required: false,
+        schema: z.string(),
+      },
+    ],
+    responses: {
+      200: {
+        description: 'Issued invoices only: drafts and voided invoices are not billed.',
+        schema: invoiceSummaryResponse,
+        example: {
+          object: 'invoice_summary',
+          from: '2026-12-01T00:00:00.000Z',
+          to: T,
+          invoice_count: 42,
+          billed_cents: 1824055,
+          billed: '18240.55',
+          previous: {
+            from: '2026-11-19T09:58:30.000Z',
+            to: '2026-12-01T00:00:00.000Z',
+            invoice_count: 37,
+            billed_cents: 1628600,
+            billed: '16286.00',
+          },
+          by_plan: [
+            {
+              plan: { code: 'pro', name: 'Pro' },
+              invoice_count: 30,
+              billed_cents: 1102000,
+              billed: '11020.00',
+            },
+          ],
+          payment_failed: { invoice_count: 3, at_risk_cents: 41200, at_risk: '412.00' },
+        },
       },
     },
     problems: ['invalid_request'],

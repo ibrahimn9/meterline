@@ -265,3 +265,79 @@ export async function createCreditNote(
   );
   return { ...note, id: row.id, createdAt: row.created_at };
 }
+
+export interface BilledTotals {
+  invoiceCount: number;
+  billedCents: bigint;
+}
+
+export interface InvoiceSummary {
+  current: BilledTotals;
+  previous: BilledTotals;
+  byPlan: (BilledTotals & { planCode: string; planName: string })[];
+  failed: { invoiceCount: number; atRiskCents: bigint };
+}
+
+/**
+ * The overview's figures (FR-UI-06 screen S1): invoices issued in [from, to) and in the window of
+ * the same length just before, billed per plan, and every unpaid failed invoice. Issued means
+ * finalized, payment_failed or paid; drafts and voided invoices are not billed. At risk is what
+ * the failed invoices still ask for after their credit notes.
+ */
+export async function invoiceSummary(
+  tx: Tx,
+  tenantId: string,
+  from: Date,
+  to: Date,
+): Promise<InvoiceSummary> {
+  const previousFrom = new Date(from.getTime() - (to.getTime() - from.getTime()));
+  const { rows: windows } = await tx.query<{ current: boolean; n: string; billed: string }>(
+    `SELECT finalized_at >= $2 AS current, count(*)::text AS n,
+            coalesce(sum(total_cents), 0)::text AS billed
+       FROM invoices
+      WHERE tenant_id = $1 AND status IN ('finalized', 'payment_failed', 'paid')
+        AND finalized_at >= $4 AND finalized_at < $3
+      GROUP BY 1`,
+    [tenantId, from, to, previousFrom],
+  );
+  const totals = (current: boolean): BilledTotals => {
+    const row = windows.find((w) => w.current === current);
+    return { invoiceCount: Number(row?.n ?? 0), billedCents: BigInt(row?.billed ?? '0') };
+  };
+  const { rows: plans } = await tx.query<{
+    code: string;
+    name: string;
+    n: string;
+    billed: string;
+  }>(
+    `SELECT p.code, p.name, count(*)::text AS n, sum(i.total_cents)::text AS billed
+       FROM invoices i
+       JOIN plan_versions pv ON pv.tenant_id = i.tenant_id AND pv.id = i.plan_version_id
+       JOIN plans p ON p.tenant_id = pv.tenant_id AND p.id = pv.plan_id
+      WHERE i.tenant_id = $1 AND i.status IN ('finalized', 'payment_failed', 'paid')
+        AND i.finalized_at >= $2 AND i.finalized_at < $3
+      GROUP BY p.code, p.name
+      ORDER BY sum(i.total_cents) DESC, p.code`,
+    [tenantId, from, to],
+  );
+  const { rows: failed } = await tx.query<{ n: string; at_risk: string }>(
+    `SELECT count(*)::text AS n,
+            coalesce(sum(greatest(total_cents - credited_cents, 0)), 0)::text AS at_risk
+       FROM invoices WHERE tenant_id = $1 AND status = 'payment_failed'`,
+    [tenantId],
+  );
+  return {
+    current: totals(true),
+    previous: totals(false),
+    byPlan: plans.map((p) => ({
+      planCode: p.code,
+      planName: p.name,
+      invoiceCount: Number(p.n),
+      billedCents: BigInt(p.billed),
+    })),
+    failed: {
+      invoiceCount: Number(failed[0]?.n ?? 0),
+      atRiskCents: BigInt(failed[0]?.at_risk ?? '0'),
+    },
+  };
+}

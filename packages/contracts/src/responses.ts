@@ -240,7 +240,20 @@ export const customerResponse = z.object({
   updated_at: iso,
 });
 
-export const customerListResponse = page(customerResponse);
+/** Reads (GET one, GET list) add the live subscription, null when there is none (FR-UI-02). */
+export const customerReadResponse = customerResponse.extend({
+  subscription: z
+    .object({
+      id: uuid,
+      status: z.enum(['pending', 'active', 'terminating']),
+      plan: z.object({ code: z.string(), name: z.string(), version: z.int() }),
+      current_period_start: iso,
+      current_period_end: iso,
+    })
+    .nullable(),
+});
+
+export const customerListResponse = page(customerReadResponse);
 
 /** LLD 5 §A.1: Stripe's hosted setup page for this customer; it expires after 24 h. */
 export const paymentMethodSetupResponse = z.object({
@@ -315,6 +328,28 @@ export const invoiceResponse = z.object({
 });
 
 export const invoiceListResponse = page(invoiceResponse);
+
+const billedTotals = { invoice_count: z.int().nonnegative(), billed_cents: cents, billed: money };
+
+/** The overview's money figures (S1, design addition): issued = finalized, failed or paid. */
+export const invoiceSummaryResponse = z.object({
+  object: z.literal('invoice_summary'),
+  from: iso,
+  to: iso,
+  ...billedTotals,
+  /** The window of the same length just before `from`. */
+  previous: z.object({ from: iso, to: iso, ...billedTotals }),
+  /** Largest first. */
+  by_plan: z.array(
+    z.object({ plan: z.object({ code: z.string(), name: z.string() }), ...billedTotals }),
+  ),
+  /** Every invoice whose charge failed, whenever issued; at risk is net of credit notes. */
+  payment_failed: z.object({
+    invoice_count: z.int().nonnegative(),
+    at_risk_cents: cents,
+    at_risk: money,
+  }),
+});
 
 export const creditNoteResponse = z.object({
   id: uuid,
