@@ -1,0 +1,17 @@
+{
+  "name": "@meterline/stripe",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stripe test-mode gateway: customers, setup sessions, PaymentIntents, webhook signatures (ADR-010, LLD 5 Part A).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./test/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "stripe": "23.3.0"
+  }
+}
