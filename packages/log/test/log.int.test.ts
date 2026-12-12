@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  connectOffsetReader,
   connectProducer,
   decodeEnvelope,
   encodeEnvelope,
@@ -181,6 +182,47 @@ describe('producer → Redpanda → batch consumer', () => {
       expect(seen).toEqual([10n]);
     } finally {
       await producer.disconnect();
+    }
+  });
+});
+
+describe('connectOffsetReader (LLD 3 §4, ADR-019)', () => {
+  it('reads the end offset of every partition and answers pings', async () => {
+    const topic = await createTopic(3);
+    const reader = await connectOffsetReader({
+      brokers: brokers(),
+      clientId: 'test',
+      logger: silentLogger,
+    });
+    const producer = await connectProducer({
+      brokers: brokers(),
+      clientId: 'test',
+      logger: silentLogger,
+    });
+    try {
+      await reader.ping(topic);
+      expect(await reader.endOffsets(topic)).toEqual(
+        new Map([
+          [0, 0n],
+          [1, 0n],
+          [2, 0n],
+        ]),
+      );
+      const messages = Array.from({ length: 7 }, (_, i) => ({
+        key: messageKey(TENANT, `evt_${String(i)}`),
+        value: encodeEnvelope(envelope(`evt_${String(i)}`)),
+      }));
+      await producer.send(topic, messages);
+      const ends = await reader.endOffsets(topic);
+      expect([...ends.keys()].sort()).toEqual([0, 1, 2]);
+      expect([...ends.values()].reduce((a, b) => a + b, 0n)).toBe(7n);
+      for (const [partition, end] of ends) {
+        const sent = messages.filter((m) => javaPartition(m.key, 3) === partition).length;
+        expect(end).toBe(BigInt(sent));
+      }
+    } finally {
+      await producer.disconnect();
+      await reader.disconnect();
     }
   });
 });

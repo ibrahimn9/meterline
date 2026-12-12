@@ -6,6 +6,7 @@ import {
   compileBreakdownRest,
   compileDaily,
   compileEventLookup,
+  compileRejectionLookup,
   InvalidMetricDefinitionError,
 } from '../src/index.ts';
 import type { Aggregation, CompiledQuery, MetricDefinition, UsageScope } from '../src/index.ts';
@@ -40,6 +41,7 @@ function everyQuery(): [string, CompiledQuery][] {
     [`breakdown ${aggregation}`, compileBreakdown(scope(aggregation), HOSTILE)],
     [`rest ${aggregation}`, compileBreakdownRest(scope(aggregation), HOSTILE, [HOSTILE])],
   ]).concat([
+    ['rejection lookup', compileRejectionLookup('0193b7a0-0000-7000-8000-00000000000a', HOSTILE)],
     [
       'event lookup',
       compileEventLookup({
@@ -58,9 +60,15 @@ describe('usage query builder (LLD 2 §4, ADR-009)', () => {
     expect(compiled.params.tenantId).toBe('0193b7a0-0000-7000-8000-00000000000a');
     expect(compiled.query).not.toContain(HOSTILE);
     expect(compiled.query).not.toContain('1=1');
-    expect(compiled.query).toContain('FROM events FINAL');
-    expect(compiled.query).toMatch(/SETTINGS do_not_merge_across_partitions_select_final = 1$/);
   });
+
+  it.each(everyQuery().filter(([name]) => name !== 'rejection lookup'))(
+    '%s reads events FINAL with per-partition merging',
+    (_, compiled) => {
+      expect(compiled.query).toContain('FROM events FINAL');
+      expect(compiled.query).toMatch(/SETTINGS do_not_merge_across_partitions_select_final = 1$/);
+    },
+  );
 
   it('compiles filters to bound parameters (LLD 2 §4.2)', () => {
     const { query, params } = compileAggregate(scope('count'));

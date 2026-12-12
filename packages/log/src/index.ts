@@ -5,3 +5,5 @@ export type { LogMessage, LogProducer, ProducerOptions } from './producer.ts';
 export { startBatchConsumer } from './consumer.ts';
 export { kafkaLogger } from './logging.ts';
 export type { BatchConsumer, BatchConsumerOptions, LogRecord, PartitionBatch } from './consumer.ts';
+export { connectOffsetReader, partitionsBehind } from './offsets.ts';
+export type { OffsetReader, OffsetReaderOptions } from './offsets.ts';

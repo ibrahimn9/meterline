@@ -5,7 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BREAKDOWN_GROUPS,
   findEvent,
+  findRejections,
   insertEvents,
+  insertRejections,
+  REJECTION_LOOKUP_LIMIT,
   queryAggregate,
   queryBreakdown,
   queryDaily,
@@ -317,5 +320,40 @@ describe('single event lookup (LLD 2 §4.6, FR-ING-10)', () => {
     });
     expect(await findEvent(ch.client, { ...key, tenantId: randomUUID() })).toBeNull();
     expect(await findEvent(ch.client, { ...key, timestampMs: DEC_03 + 1 })).toBeNull();
+  });
+});
+
+describe('rejection lookup (LLD 2 §4.6, ADR-019)', () => {
+  it('returns one event’s rejections, newest first, only for its tenant', async () => {
+    const tenantId = randomUUID();
+    const base = { tenantId, transactionId: 'evt_bad', sample: '{}' };
+    await insertRejections(ch.client, [
+      { ...base, rejectedAtMs: DEC_03, stage: 'ingest', reason: 'unknown_customer' },
+      { ...base, rejectedAtMs: DEC_03 + 60_000, stage: 'sink', reason: 'invalid_envelope' },
+      { ...base, transactionId: 'evt_other', rejectedAtMs: DEC_03, stage: 'ingest', reason: 'x' },
+    ]);
+    expect(await findRejections(ch.client, tenantId, 'evt_bad')).toEqual([
+      { stage: 'sink', reason: 'invalid_envelope', rejectedAt: '2026-12-03 18:01:00.000' },
+      { stage: 'ingest', reason: 'unknown_customer', rejectedAt: '2026-12-03 18:00:00.000' },
+    ]);
+    expect(await findRejections(ch.client, randomUUID(), 'evt_bad')).toEqual([]);
+  });
+
+  it(`returns at most ${String(REJECTION_LOOKUP_LIMIT)} rejections`, async () => {
+    const tenantId = randomUUID();
+    await insertRejections(
+      ch.client,
+      Array.from({ length: REJECTION_LOOKUP_LIMIT + 3 }, (_, i) => ({
+        tenantId,
+        transactionId: 'evt_retried',
+        sample: '{}',
+        rejectedAtMs: DEC_03 + i,
+        stage: 'ingest' as const,
+        reason: 'invalid_timestamp',
+      })),
+    );
+    const found = await findRejections(ch.client, tenantId, 'evt_retried');
+    expect(found).toHaveLength(REJECTION_LOOKUP_LIMIT);
+    expect(found[0]?.rejectedAt).toBe('2026-12-03 18:00:00.012');
   });
 });

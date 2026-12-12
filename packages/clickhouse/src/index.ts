@@ -69,3 +69,5 @@ export type {
   UsageBreakdown,
   UsageScope,
 } from './usage.ts';
+export { compileRejectionLookup, findRejections, REJECTION_LOOKUP_LIMIT } from './rejections.ts';
+export type { StoredRejection } from './rejections.ts';

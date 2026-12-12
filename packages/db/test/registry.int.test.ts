@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { registerEvents, txnKey } from '../src/index.ts';
+import { findRegistryEntry, registerEvents, txnKey } from '../src/index.ts';
 import { seedTenant } from './seed.ts';
 import type { SeededTenant } from './seed.ts';
 import { createTestDatabase } from './support.ts';
@@ -116,5 +116,51 @@ describe('registerEvents (ADR-003 layer 2)', () => {
   it('returns an empty result for an empty batch without a query', async () => {
     const result = await t.db.withTenantTx(a.tenantId, (tx) => registerEvents(tx, a.tenantId, []));
     expect(result).toEqual([]);
+  });
+});
+
+describe('findRegistryEntry (FR-ING-10, ADR-019)', () => {
+  it('returns the first-seen record with its duplicate count and the customer external id', async () => {
+    const entry = { transactionId: 'evt_lookup', customerId: a.customerId, eventTs };
+    await t.db.withTenantTx(a.tenantId, (tx) => registerEvents(tx, a.tenantId, [entry]));
+    const fresh = await t.db.withTenantTx(a.tenantId, (tx) =>
+      findRegistryEntry(tx, a.tenantId, 'evt_lookup'),
+    );
+    expect(fresh).toMatchObject({
+      customerId: a.customerId,
+      customerExternalId: 'cust-1',
+      eventTs,
+      duplicateCount: 0,
+      lastDuplicateAt: null,
+    });
+    expect(fresh?.firstSeenAt).toBeInstanceOf(Date);
+
+    for (let i = 0; i < 4; i += 1) {
+      await t.db.withTenantTx(a.tenantId, (tx) => registerEvents(tx, a.tenantId, [entry]));
+    }
+    const after = await t.db.withTenantTx(a.tenantId, (tx) =>
+      findRegistryEntry(tx, a.tenantId, 'evt_lookup'),
+    );
+    expect(after?.duplicateCount).toBe(4);
+    expect(after?.lastDuplicateAt).toBeInstanceOf(Date);
+    expect(after?.firstSeenAt).toEqual(fresh?.firstSeenAt);
+  });
+
+  it('returns null for an unknown id and for another tenant’s id (RLS)', async () => {
+    await t.db.withTenantTx(a.tenantId, (tx) =>
+      registerEvents(tx, a.tenantId, [
+        { transactionId: 'evt_only_a', customerId: a.customerId, eventTs },
+      ]),
+    );
+    expect(
+      await t.db.withTenantTx(a.tenantId, (tx) => findRegistryEntry(tx, a.tenantId, 'evt_none')),
+    ).toBeNull();
+    expect(
+      await t.db.withTenantTx(b.tenantId, (tx) => findRegistryEntry(tx, b.tenantId, 'evt_only_a')),
+    ).toBeNull();
+    // Even a wrong tenant argument cannot read across: RLS filters on the transaction's tenant.
+    expect(
+      await t.db.withTenantTx(b.tenantId, (tx) => findRegistryEntry(tx, a.tenantId, 'evt_only_a')),
+    ).toBeNull();
   });
 });

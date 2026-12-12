@@ -48,3 +48,47 @@ export async function registerEvents(
   );
   return rows.map((row) => ({ txnKey: row.txn_key, inserted: row.inserted }));
 }
+
+/** What the registry knows about one event (FR-ING-10, ADR-019). */
+export interface RegistryRecord {
+  customerId: string;
+  customerExternalId: string;
+  eventTs: Date;
+  firstSeenAt: Date;
+  /** Copies of the event seen after the first, all discarded (BR-10). */
+  duplicateCount: number;
+  lastDuplicateAt: Date | null;
+}
+
+/** One primary-key read inside `withTenantTx(tenantId, …)`; null when the event was never stored. */
+export async function findRegistryEntry(
+  tx: Tx,
+  tenantId: string,
+  transactionId: string,
+): Promise<RegistryRecord | null> {
+  const { rows } = await tx.query<{
+    customer_id: string;
+    external_id: string;
+    event_ts: Date;
+    first_seen_at: Date;
+    duplicate_count: number;
+    last_duplicate_at: Date | null;
+  }>(
+    `SELECT r.customer_id, c.external_id, r.event_ts, r.first_seen_at,
+            r.duplicate_count, r.last_duplicate_at
+     FROM event_registry r
+     JOIN customers c ON c.tenant_id = r.tenant_id AND c.id = r.customer_id
+     WHERE r.tenant_id = $1 AND r.txn_key = $2`,
+    [tenantId, txnKey(transactionId)],
+  );
+  const row = rows[0];
+  if (row === undefined) return null;
+  return {
+    customerId: row.customer_id,
+    customerExternalId: row.external_id,
+    eventTs: row.event_ts,
+    firstSeenAt: row.first_seen_at,
+    duplicateCount: row.duplicate_count,
+    lastDuplicateAt: row.last_duplicate_at,
+  };
+}
