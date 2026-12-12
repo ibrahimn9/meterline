@@ -1,0 +1,75 @@
+import { createClickHouseClient } from '@meterline/clickhouse';
+import { createDb } from '@meterline/db';
+import { connectOffsetReader } from '@meterline/log';
+import { createLogger, envSchema, loadEnv } from '@meterline/observability';
+import { connectRedis } from '@meterline/redis';
+
+import { createApiApp } from './app.ts';
+import { wireApi } from './wire.ts';
+
+const env = loadEnv(
+  envSchema(
+    'DATABASE_URL',
+    'CLICKHOUSE_URL',
+    'CLICKHOUSE_USER',
+    'CLICKHOUSE_PASSWORD',
+    'CLICKHOUSE_DB',
+    'REDIS_URL',
+    'REDPANDA_BROKERS',
+    'PORT',
+    'LOG_LEVEL',
+  ),
+);
+const logger = createLogger({ service: 'api', level: env.LOG_LEVEL });
+
+const db = createDb({
+  appUrl: env.DATABASE_URL,
+  onIdleClientError: (error) => {
+    logger.warn({ err: error }, 'idle PostgreSQL client error');
+  },
+});
+const clickhouse = createClickHouseClient({
+  url: env.CLICKHOUSE_URL,
+  username: env.CLICKHOUSE_USER,
+  password: env.CLICKHOUSE_PASSWORD,
+  database: env.CLICKHOUSE_DB,
+});
+const redis = await connectRedis({
+  url: env.REDIS_URL,
+  onError: (error) => {
+    logger.warn({ err: error }, 'redis connection error');
+  },
+});
+const offsets = await connectOffsetReader({
+  brokers: env.REDPANDA_BROKERS.join(','),
+  clientId: 'api',
+  logger,
+});
+
+const app = await createApiApp(
+  wireApi({ db, clickhouse, redis, offsets, logger, clock: { nowMs: () => Date.now() } }),
+);
+await app.listen(env.PORT);
+logger.info({ port: env.PORT }, 'api listening');
+
+/** Tech spec §5: stop accepting, finish in-flight requests, then exit. */
+async function shutdown(signal: string): Promise<void> {
+  logger.info({ signal }, 'shutting down');
+  await app.close();
+  await offsets.disconnect();
+  await redis.close();
+  await clickhouse.close();
+  await db.end();
+}
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    shutdown(signal).then(
+      () => process.exit(0),
+      (error: unknown) => {
+        logger.error({ err: error }, 'shutdown failed');
+        process.exit(1);
+      },
+    );
+  });
+}

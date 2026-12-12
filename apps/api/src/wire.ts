@@ -1,0 +1,73 @@
+/** Builds the api from its connections; shared by main.ts and the integration tests. */
+import { findEvent, findRejections } from '@meterline/clickhouse';
+import type { ClickHouseClient } from '@meterline/clickhouse';
+import { findRegistryEntry, readWatermarks } from '@meterline/db';
+import type { Db } from '@meterline/db';
+import type { Clock } from '@meterline/domain';
+import { TOPICS } from '@meterline/log';
+import type { OffsetReader } from '@meterline/log';
+import type { Logger } from '@meterline/observability';
+import { createApiKeyCache, createKeyAuthenticator } from '@meterline/redis';
+import type { KeyAuthenticator, Redis } from '@meterline/redis';
+
+import { createEventLookup } from './events/event-lookup.ts';
+import type { EventLookup } from './events/event-lookup.ts';
+
+export interface ApiParts {
+  db: Db;
+  clickhouse: ClickHouseClient;
+  redis: Redis;
+  offsets: OffsetReader;
+  logger: Logger;
+  clock: Clock;
+  /** The events topic whose sink lag decides "pending" (ADR-019); tests use their own. */
+  eventsTopic?: string;
+}
+
+export interface WiredApi {
+  authenticator: KeyAuthenticator;
+  events: EventLookup;
+  logger: Logger;
+  /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
+  ready: () => Promise<void>;
+}
+
+export function wireApi(parts: ApiParts): WiredApi {
+  const { db, clickhouse, redis, offsets, logger, clock } = parts;
+  const eventsTopic = parts.eventsTopic ?? TOPICS.eventsRaw;
+  const authenticator = createKeyAuthenticator({
+    scope: 'admin',
+    cache: createApiKeyCache(redis),
+    resolve: (hash) => db.resolveApiKey(hash),
+    clock,
+    onCacheError: (error) => {
+      logger.warn({ err: error }, 'api key cache unavailable; using PostgreSQL');
+    },
+  });
+  const events = createEventLookup({
+    findRegistryEntry: (tenantId, txn) =>
+      db.withTenantTx(tenantId, (tx) => findRegistryEntry(tx, tenantId, txn)),
+    findEvent: (key) => findEvent(clickhouse, key),
+    findRejections: (tenantId, txn) => findRejections(clickhouse, tenantId, txn),
+    endOffsets: () => offsets.endOffsets(eventsTopic),
+    // sink_watermarks is not tenant data and has no RLS; meterline_app may read it.
+    readWatermarks: (tenantId) =>
+      db.withTenantTx(tenantId, (tx) => readWatermarks(tx, eventsTopic)),
+  });
+  const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
+  return {
+    authenticator,
+    events,
+    logger,
+    ready: async () => {
+      await Promise.all([
+        db.ping(),
+        clickhouse.ping().then((result) => {
+          if (!result.success) throw result.error;
+        }),
+        pingRedis.ping(),
+        offsets.ping(eventsTopic),
+      ]);
+    },
+  };
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@meterline/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Management API: catalog, usage queries, event lookup (LLD 6).",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@meterline/clickhouse": "workspace:*",
+    "@meterline/contracts": "workspace:*",
+    "@meterline/db": "workspace:*",
+    "@meterline/domain": "workspace:*",
+    "@meterline/log": "workspace:*",
+    "@meterline/observability": "workspace:*",
+    "@meterline/redis": "workspace:*",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-node": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@meterline/testing": "workspace:*"
+  }
+}

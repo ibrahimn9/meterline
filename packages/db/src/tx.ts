@@ -26,6 +26,8 @@ export interface Db {
    * Returns revoked and expired keys too: the caller decides, and can cache the answer.
    */
   resolveApiKey(keyHash: Uint8Array): Promise<ApiKeyRecord | null>;
+  /** Readiness (tech spec §5): rejects unless the app pool can run a query. Reads no data. */
+  ping(): Promise<void>;
   end(): Promise<void>;
 }
 
@@ -181,6 +183,9 @@ export function createDb({
             revokedAt: row.revoked_at,
           }
         : null;
+    },
+    async ping() {
+      await appPool.query('SELECT 1');
     },
     async end() {
       await Promise.all([appPool.end(), systemPool?.end()]);

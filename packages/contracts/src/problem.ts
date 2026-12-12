@@ -43,3 +43,50 @@ export function ingestProblem(
     request_id: requestId,
   };
 }
+
+/**
+ * Stable `code` values of the management API (LLD 6 §1). Domain errors keep their own `code`
+ * (tech spec §3) and are answered with 422 through {@link problem}.
+ */
+export const API_ERRORS = {
+  invalid_request: { status: 400, title: 'Request is malformed' },
+  unauthorized: { status: 401, title: 'Missing, invalid or revoked API key' },
+  insufficient_scope: { status: 403, title: 'API key cannot use the management API' },
+  not_found: { status: 404, title: 'Not found' },
+  method_not_allowed: { status: 405, title: 'Method not allowed' },
+  rate_limited: { status: 429, title: 'Rate limit exceeded' },
+  internal_error: { status: 500, title: 'Internal error' },
+  service_unavailable: { status: 503, title: 'Service temporarily unavailable' },
+} as const;
+
+export type ApiErrorCode = keyof typeof API_ERRORS;
+
+/** Builds a Problem Details body for any code, with the status and title given. */
+export function problem(
+  code: string,
+  status: number,
+  title: string,
+  requestId: string,
+  detail?: string,
+  errors?: { pointer: string; message: string }[],
+): ProblemDetails {
+  return {
+    type: `${ERROR_TYPE_BASE}${code}`,
+    title,
+    status,
+    ...(detail === undefined ? {} : { detail }),
+    code,
+    request_id: requestId,
+    ...(errors === undefined || errors.length === 0 ? {} : { errors }),
+  };
+}
+
+export function apiProblem(
+  code: ApiErrorCode,
+  requestId: string,
+  detail?: string,
+  errors?: { pointer: string; message: string }[],
+): ProblemDetails {
+  const { status, title } = API_ERRORS[code];
+  return problem(code, status, title, requestId, detail, errors);
+}

@@ -114,6 +114,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Build the apps (tsc emit to `apps/*/dist`, needed for Nest decorators) | `pnpm build` |
 | Run ingest against the dev stack (after `pnpm build`) | `node --env-file=infra/compose/.env apps/ingest/dist/main.js` |
 | Run the sink against the dev stack (after `pnpm build`; its own port for health) | `PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
+| Run the management API against the dev stack (after `pnpm build`) | `PORT=3002 node --env-file=infra/compose/.env apps/api/dist/main.js` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
 | Replay correctness harness, scaled (needs Docker and `pnpm build`; `--events`, `--report <file>`, `--no-chaos`) | `pnpm correctness:replay` |

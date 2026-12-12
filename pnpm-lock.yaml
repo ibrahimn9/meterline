@@ -213,6 +213,49 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
 
+  apps/api:
+    dependencies:
+      '@meterline/clickhouse':
+        specifier: workspace:*
+        version: link:../../packages/clickhouse
+      '@meterline/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@meterline/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@meterline/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@meterline/log':
+        specifier: workspace:*
+        version: link:../../packages/log
+      '@meterline/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@meterline/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
+      '@nestjs/common':
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/platform-node':
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: 7.8.2
+        version: 7.8.2
+    devDependencies:
+      '@meterline/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   apps/ingest:
     dependencies:
       '@meterline/contracts':

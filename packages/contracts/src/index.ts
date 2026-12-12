@@ -16,8 +16,8 @@ export type {
   IngestResponse,
   RejectionReason,
 } from './events.ts';
-export { ingestProblem, INGEST_ERRORS } from './problem.ts';
-export type { IngestErrorCode, ProblemDetails } from './problem.ts';
+export { API_ERRORS, apiProblem, ingestProblem, INGEST_ERRORS, problem } from './problem.ts';
+export type { ApiErrorCode, IngestErrorCode, ProblemDetails } from './problem.ts';
 export { checkEnvelope, envelopeV1Schema, toEnvelope } from './envelope.ts';
 export type { EnvelopeV1 } from './envelope.ts';
 export { REJECTION_SAMPLE_BYTES, rejectionRecordV1Schema, rejectionSample } from './rejections.ts';
