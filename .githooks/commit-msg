@@ -2,11 +2,15 @@
 # Meterline commit-msg hook (see CLAUDE.md §4).
 # 1. Ibrahim Hamdani is the only allowed author and committer.
 # 2. No co-author trailers and no AI attribution in messages.
-# To change the allowed email (for example to a GitHub noreply address),
-# edit ALLOWED_EMAIL here and run: git config user.email <new email>
+# The allowed email lives in the local git config, not in the repository (it is published):
+#   git config meterline.allowedEmail <email>
 
 ALLOWED_NAME="Ibrahim Hamdani"
-ALLOWED_EMAIL="105519158+ibrahimn9@users.noreply.github.com"
+ALLOWED_EMAIL=$(git config --get meterline.allowedEmail || true)
+if [ -z "$ALLOWED_EMAIL" ]; then
+  echo "commit-msg: set the allowed author email first: git config meterline.allowedEmail <email>" >&2
+  exit 1
+fi
 ALLOWED="$ALLOWED_NAME <$ALLOWED_EMAIL>"
 
 msg_file="$1"
