@@ -100,3 +100,13 @@ export interface StripeGateway {
 
 /** Stripe's 8-digit limit on amounts (minor units). */
 export const MAX_STRIPE_AMOUNT = 99_999_999;
+
+/** LLD 5 §A.1: one Stripe customer per Meterline customer, whoever creates it first. */
+export function stripeCustomerKey(customerId: string): string {
+  return `ml-cus-${customerId}`;
+}
+
+/** LLD 5 §A.2: a retried job replays the attempt's first result (Stripe keeps keys 24 h). */
+export function paymentIntentKey(invoiceId: string, attempt: number): string {
+  return `ml-pi-${invoiceId}-${String(attempt)}`;
+}

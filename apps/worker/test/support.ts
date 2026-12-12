@@ -7,6 +7,8 @@ import type { TestClickHouse } from '@meterline/clickhouse/testing';
 import { createTestDatabase } from '@meterline/db/testing';
 import type { TestDatabase } from '@meterline/db/testing';
 import { createLogger } from '@meterline/observability';
+import { createFakeStripe } from '@meterline/stripe/testing';
+import type { FakeStripe } from '@meterline/stripe/testing';
 import { createSecretBox, createWebhookClient } from '@meterline/webhooks';
 import type { SecretBox } from '@meterline/webhooks';
 import { startProxy, startReceiver } from '@meterline/webhooks/testing';
@@ -37,6 +39,8 @@ export interface Harness {
   /** Stands in for smokescreen. */
   proxy: TestProxy;
   secretBox: SecretBox;
+  /** The in-memory Stripe every task talks to (ADR-023). */
+  stripe: FakeStripe;
   /** The jitter source; 0.5 means no jitter. */
   setRandom(value: number): void;
   deps: TaskDeps;
@@ -59,6 +63,7 @@ export async function createHarness(): Promise<Harness> {
   });
   const secretBox = createSecretBox(randomBytes(32).toString('base64'));
   let random = 0.5;
+  const stripe = createFakeStripe();
   const deps: TaskDeps = {
     db: t.db,
     clickhouse: ch.client,
@@ -75,6 +80,7 @@ export async function createHarness(): Promise<Harness> {
     webhookClient,
     secretBox,
     random: () => random,
+    stripe,
   };
   return {
     t,
@@ -97,6 +103,7 @@ export async function createHarness(): Promise<Harness> {
     receiver,
     proxy,
     secretBox,
+    stripe,
     setRandom(value) {
       random = value;
     },

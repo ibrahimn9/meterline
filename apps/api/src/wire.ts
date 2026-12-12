@@ -7,6 +7,7 @@ import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { OffsetReader } from '@meterline/log';
 import type { Logger } from '@meterline/observability';
+import type { StripeGateway } from '@meterline/stripe';
 import { createSecretBox, systemLookup } from '@meterline/webhooks';
 import type { HostLookup, SecretBox } from '@meterline/webhooks';
 import {
@@ -41,6 +42,10 @@ export interface ApiParts {
   masterKey: string;
   /** DNS for the early endpoint URL check (LLD 5 §B.5); tests answer without a network. */
   lookupHost?: HostLookup;
+  /** Stripe test mode (ADR-010); tests pass the in-memory gateway (ADR-023). */
+  stripe: StripeGateway;
+  /** PUBLIC_APP_URL: where Stripe's hosted pages send the customer back. */
+  publicAppUrl: string;
 }
 
 /** LLD 6 §1: 50 req/s per tenant; a burst of one second's worth. */
@@ -59,6 +64,8 @@ export interface WiredApi {
   estimateCache: EstimateCache;
   secretBox: SecretBox;
   lookupHost: HostLookup;
+  stripe: StripeGateway;
+  publicAppUrl: string;
   /**
    * Stripe live mode. Always false in v1: the startup guard refuses any key but sk_test_ (M5),
    * so test-only endpoints such as close-period-now (FR-SUB-07) are always available.
@@ -110,6 +117,8 @@ export function wireApi(parts: ApiParts): WiredApi {
     estimateCache: createEstimateCache(redis),
     secretBox: createSecretBox(parts.masterKey),
     lookupHost: parts.lookupHost ?? systemLookup,
+    stripe: parts.stripe,
+    publicAppUrl: parts.publicAppUrl.replace(/\/+$/, ''),
     liveMode: false,
     logger,
     ready: async () => {

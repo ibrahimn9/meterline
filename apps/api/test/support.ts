@@ -8,6 +8,8 @@ import { connectOffsetReader, connectProducer } from '@meterline/log';
 import type { LogProducer, OffsetReader } from '@meterline/log';
 import { brokers, createTopic, silentLogger } from '@meterline/log/testing';
 import { connectRedis } from '@meterline/redis';
+import { createFakeStripe } from '@meterline/stripe/testing';
+import type { FakeStripe } from '@meterline/stripe/testing';
 import { createSecretBox } from '@meterline/webhooks';
 import type { SecretBox } from '@meterline/webhooks';
 import type { Redis } from '@meterline/redis';
@@ -42,6 +44,9 @@ function testLookup(host: string): Promise<string[]> {
   return Promise.reject(new Error(`ENOTFOUND ${host}`));
 }
 
+/** PUBLIC_APP_URL of the test api: Stripe's pages send the customer back here. */
+export const PUBLIC_APP_URL = 'https://app.meterline.example';
+
 export interface Tenant extends SeededTenant {
   /** An admin key of this tenant (LLD 6 §1). */
   adminKey: string;
@@ -55,6 +60,8 @@ export interface ApiHarness {
   app: INestApplication;
   /** The events topic of this harness (ADR-019 pending check). */
   topic: string;
+  /** The in-memory Stripe the api talks to (ADR-023). */
+  stripe: FakeStripe;
   /** A seeded tenant with an admin key; `prefix` must be unique per harness. */
   tenant(prefix: string): Promise<Tenant>;
   addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void>;
@@ -132,6 +139,7 @@ export async function startApi(): Promise<ApiHarness> {
       logger: silentLogger,
     });
     cleanups.push(() => producer.disconnect());
+    const stripe = createFakeStripe();
     const app = await createApiApp(
       wireApi({
         db: t.db,
@@ -143,6 +151,8 @@ export async function startApi(): Promise<ApiHarness> {
         eventsTopic: topic,
         masterKey: MASTER_KEY,
         lookupHost: testLookup,
+        stripe,
+        publicAppUrl: `${PUBLIC_APP_URL}/`,
       }),
     );
     cleanups.push(() => app.close());
@@ -162,6 +172,7 @@ export async function startApi(): Promise<ApiHarness> {
       producer,
       app,
       topic,
+      stripe,
       addKey,
       secretBox: createSecretBox(MASTER_KEY),
       async tenant(prefix) {

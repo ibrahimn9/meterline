@@ -6187,6 +6187,255 @@
         }
       }
     },
+    "/v1/customers/{customer}/payment-method-setup": {
+      "post": {
+        "operationId": "createPaymentMethodSetup",
+        "summary": "Get a Stripe-hosted page where the customer saves a card",
+        "tags": ["Customers"],
+        "description": "Requirements: FR-CUS-04.",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "description": "The customer id (UUID) or `ext:{external_id}` (LLD 6 §1).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "ext:acme-prod"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Send the customer to `url`. Stripe returns them to the dashboard; the card becomes the default payment method once Stripe confirms it (webhook).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "payment_method_setup"
+                    },
+                    "customer_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    }
+                  },
+                  "required": ["object", "customer_id", "url", "expires_at"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "object": "payment_method_setup",
+                  "customer_id": "0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
+                  "url": "https://checkout.stripe.com/c/pay/cs_test_a1b2c3",
+                  "expires_at": "2026-12-12T14:03:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem: `customer_erased`, `customer_archived`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "customer_erased": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/customer_erased",
+                      "title": "Customer personal data was erased",
+                      "status": 409,
+                      "code": "customer_erased",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "customer_archived": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/customer_archived",
+                      "title": "Customer is archived",
+                      "status": 409,
+                      "code": "customer_archived",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem: `service_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "service_unavailable": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/service_unavailable",
+                      "title": "Service temporarily unavailable",
+                      "status": 503,
+                      "code": "service_unavailable",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/customers/{customer}/usage": {
       "get": {
         "operationId": "getCustomerUsage",

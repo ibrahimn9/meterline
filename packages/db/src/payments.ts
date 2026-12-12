@@ -2,6 +2,7 @@
  * Payments (LLD 1 §3.7, LLD 5 Part A, ADR-010, ADR-023): the Stripe ids on customers, payment
  * attempts per invoice, and the system side of the Stripe event inbox.
  */
+import { enqueueJob } from './jobs.ts';
 import type { Tx } from './tx.ts';
 
 export interface PaymentCustomer {
@@ -9,6 +10,9 @@ export interface PaymentCustomer {
   externalId: string;
   name: string | null;
   email: string | null;
+  status: 'active' | 'archived';
+  /** FR-CUS-06: contact data was cleared; Stripe gets the same. */
+  erased: boolean;
   stripeCustomerId: string | null;
   defaultPaymentMethod: string | null;
 }
@@ -23,10 +27,13 @@ export async function paymentCustomer(
     external_id: string;
     name: string | null;
     email: string | null;
+    status: 'active' | 'archived';
+    erased: boolean;
     stripe_customer_id: string | null;
     default_payment_method: string | null;
   }>(
-    `SELECT id, external_id, name, email, stripe_customer_id, default_payment_method
+    `SELECT id, external_id, name, email, status, pii_erased_at IS NOT NULL AS erased,
+            stripe_customer_id, default_payment_method
        FROM customers WHERE tenant_id = $1 AND id = $2`,
     [tenantId, customerId],
   );
@@ -38,23 +45,46 @@ export async function paymentCustomer(
         externalId: row.external_id,
         name: row.name,
         email: row.email,
+        status: row.status,
+        erased: row.erased,
         stripeCustomerId: row.stripe_customer_id,
         defaultPaymentMethod: row.default_payment_method,
       };
 }
 
-/** First writer wins: a concurrent sync with the same idempotency key got the same Stripe id. */
+/**
+ * First writer wins: a concurrent creator with the same idempotency key got the same Stripe id.
+ * Returns the id stored, which every caller then uses.
+ */
 export async function setStripeCustomerId(
   tx: Tx,
   tenantId: string,
   customerId: string,
   stripeCustomerId: string,
-): Promise<void> {
-  await tx.query(
-    `UPDATE customers SET stripe_customer_id = $3, updated_at = now()
-      WHERE tenant_id = $1 AND id = $2 AND stripe_customer_id IS NULL`,
+): Promise<string | null> {
+  const { rows } = await tx.query<{ stripe_customer_id: string }>(
+    `UPDATE customers SET stripe_customer_id = COALESCE(stripe_customer_id, $3), updated_at = now()
+      WHERE tenant_id = $1 AND id = $2
+      RETURNING stripe_customer_id`,
     [tenantId, customerId, stripeCustomerId],
   );
+  return rows[0]?.stripe_customer_id ?? null;
+}
+
+/**
+ * FR-CUS-04: the Stripe customer follows ours. One job per customer (key `stripe-cus:{id}`):
+ * a queued sync takes the latest call's place, and the job reads the customer when it runs.
+ */
+export async function enqueueCustomerSync(
+  tx: Tx,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  await enqueueJob(tx, {
+    task: 'sync_stripe_customer',
+    payload: { tenantId, customerId },
+    jobKey: `stripe-cus:${customerId}`,
+  });
 }
 
 /** LLD 5 §A.1: the card the setup page saved, only for the customer it was saved for. */

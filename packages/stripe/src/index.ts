@@ -1,4 +1,9 @@
-export { MAX_STRIPE_AMOUNT, StripeUnavailableError } from './gateway.ts';
+export {
+  MAX_STRIPE_AMOUNT,
+  paymentIntentKey,
+  StripeUnavailableError,
+  stripeCustomerKey,
+} from './gateway.ts';
 export type {
   CheckoutSessionView,
   CreatePaymentIntent,

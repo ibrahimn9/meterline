@@ -242,6 +242,14 @@ export const customerResponse = z.object({
 
 export const customerListResponse = page(customerResponse);
 
+/** LLD 5 §A.1: Stripe's hosted setup page for this customer; it expires after 24 h. */
+export const paymentMethodSetupResponse = z.object({
+  object: z.literal('payment_method_setup'),
+  customer_id: uuid,
+  url: z.url({ protocol: /^https$/ }),
+  expires_at: iso,
+});
+
 export const subscriptionResponse = z.object({
   id: uuid,
   customer: customerRef,

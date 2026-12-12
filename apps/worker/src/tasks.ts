@@ -24,6 +24,8 @@ import { closeJobKey, closePayloadSchema, closePeriod } from './close-period.ts'
 import type { CloseDeps } from './close-period.ts';
 import { deliverPayloadSchema, deliverWebhook } from './deliver-webhook.ts';
 import type { WebhookDeps } from './deliver-webhook.ts';
+import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
+import type { StripeDeps } from './sync-customer.ts';
 
 /** LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly. */
 export const CRONTAB = [
@@ -90,7 +92,7 @@ export async function schedulePeriodCloses(
   return { activated, queued };
 }
 
-export interface TaskDeps extends CloseDeps, WebhookDeps {
+export interface TaskDeps extends CloseDeps, WebhookDeps, StripeDeps {
   db: Db;
   clock: Clock;
   logger: Logger;
@@ -162,10 +164,24 @@ export function deliverWebhookTask(deps: TaskDeps): Task {
   };
 }
 
+/** LLD 5 §A.1. A Stripe outage throws: graphile-worker retries with backoff, same key. */
+export function syncStripeCustomerTask(deps: TaskDeps): Task {
+  return async (raw) => {
+    const parsed = syncPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      deps.logger.error({ alert: 'invalid_job_payload', task: 'sync_stripe_customer' }, 'dropped');
+      return;
+    }
+    const outcome = await syncStripeCustomer(deps, parsed.data);
+    deps.logger.info({ ...parsed.data, ...outcome }, 'stripe customer synced');
+  };
+}
+
 export function createTaskList(deps: TaskDeps): TaskList {
   return {
     close_period: closePeriodTask(deps),
     deliver_webhook: deliverWebhookTask(deps),
+    sync_stripe_customer: syncStripeCustomerTask(deps),
     disable_failing_endpoints: async () => {
       const disabled = await deps.db.withSystemTx((tx) =>
         disableFailingEndpoints(tx, new Date(deps.clock.nowMs())),

@@ -236,6 +236,9 @@ importers:
       '@meterline/redis':
         specifier: workspace:*
         version: link:../../packages/redis
+      '@meterline/stripe':
+        specifier: workspace:*
+        version: link:../../packages/stripe
       '@meterline/webhooks':
         specifier: workspace:*
         version: link:../../packages/webhooks
@@ -359,6 +362,9 @@ importers:
       '@meterline/redis':
         specifier: workspace:*
         version: link:../../packages/redis
+      '@meterline/stripe':
+        specifier: workspace:*
+        version: link:../../packages/stripe
       '@meterline/webhooks':
         specifier: workspace:*
         version: link:../../packages/webhooks

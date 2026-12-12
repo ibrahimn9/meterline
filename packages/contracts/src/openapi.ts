@@ -32,6 +32,7 @@ import {
   metricListResponse,
   metricPreviewResponse,
   metricResponse,
+  paymentMethodSetupResponse,
   planListResponse,
   planResponse,
   pricingPreviewResponse,
@@ -1039,6 +1040,38 @@ export const OPERATIONS: readonly Operation[] = [
       },
     },
     problems: ['invalid_request', 'not_found', 'idempotency_key_reused'],
+  },
+  {
+    method: 'post',
+    path: '/v1/customers/{customer}/payment-method-setup',
+    operationId: 'createPaymentMethodSetup',
+    summary: 'Get a Stripe-hosted page where the customer saves a card',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-CUS-04'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: {
+        description:
+          'Send the customer to `url`. Stripe returns them to the dashboard; the card becomes ' +
+          'the default payment method once Stripe confirms it (webhook).',
+        schema: paymentMethodSetupResponse,
+        example: {
+          object: 'payment_method_setup',
+          customer_id: ID,
+          url: 'https://checkout.stripe.com/c/pay/cs_test_a1b2c3',
+          expires_at: T,
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'customer_erased',
+      'customer_archived',
+      'service_unavailable',
+    ],
   },
   {
     method: 'get',

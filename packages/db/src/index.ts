@@ -151,6 +151,7 @@ export type {
 } from './webhooks.ts';
 export {
   claimPaymentAttempt,
+  enqueueCustomerSync,
   markInvoicePaymentFailed,
   markStripeEventProcessed,
   paymentAttemptByNumber,

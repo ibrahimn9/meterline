@@ -3,6 +3,7 @@ import { createDb } from '@meterline/db';
 import { connectOffsetReader } from '@meterline/log';
 import { createLogger, envSchema, loadEnv } from '@meterline/observability';
 import { connectRedis } from '@meterline/redis';
+import { createStripeGateway } from '@meterline/stripe';
 
 import { createApiApp } from './app.ts';
 import { wireApi } from './wire.ts';
@@ -17,6 +18,8 @@ const env = loadEnv(
     'REDIS_URL',
     'REDPANDA_BROKERS',
     'APP_MASTER_KEY',
+    'STRIPE_SECRET_KEY',
+    'PUBLIC_APP_URL',
     'PORT',
     'LOG_LEVEL',
   ),
@@ -56,6 +59,9 @@ const app = await createApiApp(
     logger,
     clock: { nowMs: () => Date.now() },
     masterKey: env.APP_MASTER_KEY,
+    // Refuses any key but sk_test_ (NFR-SEC-04).
+    stripe: createStripeGateway(env.STRIPE_SECRET_KEY),
+    publicAppUrl: env.PUBLIC_APP_URL,
   }),
 );
 await app.listen(env.PORT);

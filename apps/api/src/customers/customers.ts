@@ -2,7 +2,8 @@
  * Customers (LLD 6 §2 "Customers and subscriptions", FR-CUS-01..06): create-or-return by
  * external id, list and search, read, update, archive and erase. A customer is addressed by its
  * id or `ext:{external_id}`. Archive and erase drop ingest's acceptance cache entry so the
- * change reaches ingest at once instead of after the cache TTL.
+ * change reaches ingest at once instead of after the cache TTL. Every change of name or email,
+ * and an erase, queues sync_stripe_customer in the same transaction (FR-CUS-04, LLD 5 §A.1).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -10,15 +11,18 @@ import { Controller, Get, Inject, Param, Patch, Post, Req, Res, UseGuards } from
 import { createCustomerSchema, updateCustomerSchema } from '@meterline/contracts';
 import {
   archiveBlockers,
+  enqueueCustomerSync,
   eraseCustomer,
   getCustomer,
   listCustomers,
   recordAudit,
   setCustomerStatus,
+  setStripeCustomerId,
   updateCustomer,
   upsertCustomer,
 } from '@meterline/db';
 import type { CustomerRecord, Tx } from '@meterline/db';
+import { stripeCustomerKey, StripeUnavailableError } from '@meterline/stripe';
 
 import { parseBody, readEmptyBody, readJsonBody } from '../http/body.ts';
 import { keyOf, requestIdOf } from '../http/context.ts';
@@ -105,7 +109,7 @@ export class CustomersController {
     const input = parseBody(createCustomerSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
       const { customer, created } = await upsertCustomer(tx, tenantId, input);
-      // TODO(M5): enqueue sync_stripe_customer (FR-CUS-04, LLD 5) in this transaction.
+      if (created) await enqueueCustomerSync(tx, tenantId, customer.id);
       return { status: created ? 201 : 200, body: JSON.stringify(renderCustomer(customer)) };
     });
     sendJson(res, response);
@@ -172,7 +176,11 @@ export class CustomersController {
       if (current.piiErasedAt !== null) {
         throw new ApiProblem('customer_erased', 'this customer was erased; create a new one');
       }
-      return updateCustomer(tx, tenantId, current.id, changes);
+      const updated = await updateCustomer(tx, tenantId, current.id, changes);
+      if (changes.name !== undefined || changes.email !== undefined) {
+        await enqueueCustomerSync(tx, tenantId, current.id);
+      }
+      return updated;
     });
     sendJson(res, { status: 200, body: JSON.stringify(renderCustomer(customer)) });
   }
@@ -227,11 +235,82 @@ export class CustomersController {
       }
       const erased = await eraseCustomer(tx, tenantId, current.id);
       await this.audit(req, tx, 'customer.erased', current, erased);
-      // TODO(M5): erase the Stripe customer's name and email too (LLD 5).
+      await enqueueCustomerSync(tx, tenantId, current.id);
       changed.push(current.externalId);
       return { status: 200, body: JSON.stringify(renderCustomer(erased)) };
     });
     for (const externalId of changed) await this.dropAcceptance(tenantId, externalId);
     sendJson(res, response);
+  }
+
+  /**
+   * LLD 5 §A.1 (design addition): a Stripe-hosted page where the customer saves a card, so card
+   * data never reaches Meterline. Creates the Stripe customer first when the sync job has not run
+   * yet, under the same idempotency key, so both end with the same Stripe customer.
+   */
+  @Post(':customer/payment-method-setup')
+  async paymentMethodSetup(
+    @Param('customer') segment: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    await readEmptyBody(req);
+    const ref = parseCustomerRef(segment);
+    const customer =
+      ref === null
+        ? null
+        : await this.wired.db.withTenantTx(tenantId, (tx) => getCustomer(tx, tenantId, ref));
+    if (customer === null) throw notFound(segment);
+    if (customer.piiErasedAt !== null) {
+      throw new ApiProblem('customer_erased', 'this customer was erased; create a new one');
+    }
+    if (customer.status === 'archived') {
+      throw new ApiProblem('customer_archived', 'an archived customer is not charged');
+    }
+    const metadata = { meterline_customer_id: customer.id, tenant_id: tenantId };
+    const session = await stripeCall(async () => {
+      let stripeId = customer.stripeCustomerId;
+      if (stripeId === null) {
+        const created = await this.wired.stripe.createCustomer({
+          name: customer.name,
+          email: customer.email,
+          metadata,
+          idempotencyKey: stripeCustomerKey(customer.id),
+        });
+        stripeId =
+          (await this.wired.db.withTenantTx(tenantId, (tx) =>
+            setStripeCustomerId(tx, tenantId, customer.id, created.id),
+          )) ?? created.id;
+      }
+      const back = `${this.wired.publicAppUrl}/customers/${customer.id}`;
+      return this.wired.stripe.createSetupSession({
+        customer: stripeId,
+        successUrl: `${back}?payment_method=saved`,
+        cancelUrl: `${back}?payment_method=cancelled`,
+        metadata,
+      });
+    });
+    sendJson(res, {
+      status: 200,
+      body: JSON.stringify({
+        object: 'payment_method_setup',
+        customer_id: customer.id,
+        url: session.url,
+        expires_at: new Date(session.expiresAt * 1000).toISOString(),
+      }),
+    });
+  }
+}
+
+/** Stripe down is ours to retry later, not a 500. */
+async function stripeCall<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof StripeUnavailableError) {
+      throw new ApiProblem('service_unavailable', 'Stripe is unavailable; try again shortly');
+    }
+    throw error;
   }
 }

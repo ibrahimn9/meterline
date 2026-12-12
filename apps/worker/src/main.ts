@@ -3,6 +3,7 @@ import { createDb } from '@meterline/db';
 import { connectOffsetReader } from '@meterline/log';
 import { createLogger, envSchema, loadEnv } from '@meterline/observability';
 import { connectRedis, createCustomerCache } from '@meterline/redis';
+import { createStripeGateway } from '@meterline/stripe';
 import { createSecretBox, createWebhookClient } from '@meterline/webhooks';
 
 import { createHealthServer } from './health.ts';
@@ -20,6 +21,7 @@ const env = loadEnv(
     'REDIS_URL',
     'SMOKESCREEN_URL',
     'APP_MASTER_KEY',
+    'STRIPE_SECRET_KEY',
     'PORT',
     'LOG_LEVEL',
   ),
@@ -65,6 +67,8 @@ const runner = await startWorker(
     webhookClient,
     secretBox: createSecretBox(env.APP_MASTER_KEY),
     random: Math.random,
+    // Refuses any key but sk_test_ (NFR-SEC-04).
+    stripe: createStripeGateway(env.STRIPE_SECRET_KEY),
   },
   { systemUrl: env.DATABASE_SYSTEM_URL },
 );

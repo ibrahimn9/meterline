@@ -99,8 +99,12 @@ describe('payment attempts and Stripe ids (LLD 1 §3.7)', () => {
 
   it('sets the Stripe customer once and the card only on that Stripe customer', async () => {
     await t.db.withTenantTx(a.tenantId, async (tx) => {
-      await setStripeCustomerId(tx, a.tenantId, a.customerId, 'cus_test_1');
-      await setStripeCustomerId(tx, a.tenantId, a.customerId, 'cus_test_2');
+      expect(await setStripeCustomerId(tx, a.tenantId, a.customerId, 'cus_test_1')).toBe(
+        'cus_test_1',
+      );
+      expect(await setStripeCustomerId(tx, a.tenantId, a.customerId, 'cus_test_2')).toBe(
+        'cus_test_1',
+      );
       expect(
         await setDefaultPaymentMethod(tx, a.tenantId, a.customerId, 'cus_test_2', 'pm_x'),
       ).toBe(false);
