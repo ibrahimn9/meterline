@@ -24,6 +24,8 @@ import { closeJobKey, closePayloadSchema, closePeriod } from './close-period.ts'
 import type { CloseDeps } from './close-period.ts';
 import { deliverPayloadSchema, deliverWebhook } from './deliver-webhook.ts';
 import type { WebhookDeps } from './deliver-webhook.ts';
+import { chargeInvoice, chargePayloadSchema } from './payments.ts';
+import type { PaymentDeps } from './payments.ts';
 import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
 import type { StripeDeps } from './sync-customer.ts';
 
@@ -92,7 +94,7 @@ export async function schedulePeriodCloses(
   return { activated, queued };
 }
 
-export interface TaskDeps extends CloseDeps, WebhookDeps, StripeDeps {
+export interface TaskDeps extends CloseDeps, WebhookDeps, StripeDeps, PaymentDeps {
   db: Db;
   clock: Clock;
   logger: Logger;
@@ -177,8 +179,35 @@ export function syncStripeCustomerTask(deps: TaskDeps): Task {
   };
 }
 
+/**
+ * LLD 5 §A.2. A Stripe outage throws and graphile-worker retries with the same idempotency key;
+ * the last of those runs raises an alert, and the daily reconciliation repairs what Stripe did.
+ */
+export function chargeInvoiceTask(deps: TaskDeps): Task {
+  return async (raw, helpers) => {
+    const parsed = chargePayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      deps.logger.error({ alert: 'invalid_job_payload', task: 'charge_invoice' }, 'dropped');
+      return;
+    }
+    try {
+      const outcome = await chargeInvoice(deps, parsed.data);
+      deps.logger.info({ ...parsed.data, outcome }, 'charge attempt');
+    } catch (error) {
+      if (helpers.job.attempts >= helpers.job.max_attempts) {
+        deps.logger.error(
+          { ...parsed.data, err: error, alert: 'charge_stuck' },
+          'charge gave up after its last retry',
+        );
+      }
+      throw error;
+    }
+  };
+}
+
 export function createTaskList(deps: TaskDeps): TaskList {
   return {
+    charge_invoice: chargeInvoiceTask(deps),
     close_period: closePeriodTask(deps),
     deliver_webhook: deliverWebhookTask(deps),
     sync_stripe_customer: syncStripeCustomerTask(deps),

@@ -10,7 +10,7 @@ import {
   allocateInvoiceNumber,
   carriedCredits,
   emitWebhook,
-  enqueueJob,
+  enqueueCharge,
   finalizeInvoice,
   findPeriodInvoice,
   getSubscription,
@@ -542,11 +542,7 @@ async function persist(
   if (paid) {
     await emit('invoice.paid');
   } else {
-    await enqueueJob(tx, {
-      task: 'charge_invoice',
-      payload: { tenantId, invoiceId, attempt: 1 },
-      jobKey: `charge:${invoiceId}`,
-    });
+    await enqueueCharge(tx, tenantId, invoiceId, 1);
   }
   await recordAudit(tx, tenantId, {
     actorType: 'system',

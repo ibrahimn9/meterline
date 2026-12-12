@@ -182,15 +182,52 @@ export async function updatePaymentAttempt(
   tx: Tx,
   tenantId: string,
   id: string,
-  change: { status: PaymentStatus; failureCode: string | null; paymentIntentId?: string },
+  change: {
+    status: PaymentStatus;
+    failureCode: string | null;
+    paymentIntentId?: string;
+    note?: string;
+  },
 ): Promise<void> {
   await tx.query(
     `UPDATE payment_attempts
         SET status = $3::payment_status, failure_code = $4,
-            stripe_payment_intent_id = coalesce($5, stripe_payment_intent_id), updated_at = now()
+            stripe_payment_intent_id = coalesce($5, stripe_payment_intent_id),
+            note = coalesce($6, note), updated_at = now()
       WHERE tenant_id = $1 AND id = $2`,
-    [tenantId, id, change.status, change.failureCode, change.paymentIntentId ?? null],
+    [
+      tenantId,
+      id,
+      change.status,
+      change.failureCode,
+      change.paymentIntentId ?? null,
+      change.note ?? null,
+    ],
   );
+}
+
+/**
+ * Stripe keeps an idempotency key 24 h. graphile-worker's backoff (e^min(n,10) s) puts the 12th
+ * run about 16 h after the first, so every retry of one attempt replays the same PaymentIntent
+ * instead of creating a second one (LLD 5 §A.2).
+ */
+export const CHARGE_MAX_ATTEMPTS = 12;
+
+/** LLD 4 §4.2, LLD 5 §A.2: one charge job per invoice (key `charge:{invoice}`, ADR-023). */
+export async function enqueueCharge(
+  tx: Tx,
+  tenantId: string,
+  invoiceId: string,
+  attempt: number,
+  runAt?: Date,
+): Promise<void> {
+  await enqueueJob(tx, {
+    task: 'charge_invoice',
+    payload: { tenantId, invoiceId, attempt },
+    jobKey: `charge:${invoiceId}`,
+    maxAttempts: CHARGE_MAX_ATTEMPTS,
+    ...(runAt === undefined ? {} : { runAt }),
+  });
 }
 
 /** FR-PAY-05: a manual payment is an attempt of its own, with the admin's note. */

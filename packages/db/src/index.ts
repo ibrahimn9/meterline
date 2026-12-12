@@ -150,7 +150,9 @@ export type {
   EndpointStatus,
 } from './webhooks.ts';
 export {
+  CHARGE_MAX_ATTEMPTS,
   claimPaymentAttempt,
+  enqueueCharge,
   enqueueCustomerSync,
   markInvoicePaymentFailed,
   markStripeEventProcessed,
