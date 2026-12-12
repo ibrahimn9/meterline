@@ -1,120 +1,39 @@
 import { randomUUID } from 'node:crypto';
 
 import { insertEvents, insertRejections } from '@meterline/clickhouse';
-import { createTestClickHouse } from '@meterline/clickhouse/testing';
-import type { TestClickHouse } from '@meterline/clickhouse/testing';
 import { advanceWatermark, registerEvents } from '@meterline/db';
-import { createTestDatabase, seedTenant } from '@meterline/db/testing';
-import type { SeededTenant, TestDatabase } from '@meterline/db/testing';
-import { connectOffsetReader, connectProducer, encodeEnvelope, messageKey } from '@meterline/log';
-import type { LogProducer, OffsetReader } from '@meterline/log';
-import { brokers, createTopic, silentLogger } from '@meterline/log/testing';
-import { connectRedis } from '@meterline/redis';
-import type { Redis } from '@meterline/redis';
-import type { INestApplication } from '@nestjs/common';
-import type { NodeAdapter } from '@nestjs/platform-node';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { encodeEnvelope, messageKey } from '@meterline/log';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createApiApp } from '../src/app.ts';
-import { wireApi } from '../src/wire.ts';
+import { startApi } from './support.ts';
+import type { ApiHarness, Tenant } from './support.ts';
 
-// Provided by the db, clickhouse, log and redis global setups of the integration run.
-declare module 'vitest' {
-  export interface ProvidedContext {
-    pgAdminUrl: string;
-    clickhouse: { url: string; username: string; password: string };
-    redpanda: { brokers: string };
-    redis: { url: string };
-  }
-}
-
-const PARTITIONS = 3;
-
-let t: TestDatabase;
-let ch: TestClickHouse;
-let redis: Redis;
-let offsets: OffsetReader;
-let producer: LogProducer;
-let app: INestApplication;
-let topic: string;
-let a: SeededTenant;
-let b: SeededTenant;
-const adminKey = {
-  a: `ml_admin_${randomUUID()}`,
-  b: `ml_admin_${randomUUID()}`,
-  c: `ml_admin_${randomUUID()}`,
-};
-const ingestKey = { a: `ml_ingest_${randomUUID()}` };
-
-async function addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void> {
-  await t.admin.query(
-    `INSERT INTO api_keys (tenant_id, name, scope, display_prefix, key_hash)
-     VALUES ($1, $2, $3::api_key_scope, $4, sha256(convert_to($5, 'UTF8')))`,
-    [tenantId, scope, scope, token.slice(0, 14), token],
-  );
-}
-
-/** Run in reverse after the tests; registered as each resource opens, so a failed setup still cleans up. */
-const cleanups: (() => Promise<unknown>)[] = [];
+let api: ApiHarness;
+let a: Tenant;
+let b: Tenant;
+let c: Tenant;
+const ingestKey = `ml_ingest_${randomUUID()}`;
 
 beforeAll(async () => {
-  t = await createTestDatabase();
-  cleanups.push(() => t.drop());
-  ch = await createTestClickHouse();
-  cleanups.push(() => ch.drop());
-  a = await seedTenant(t.admin, 'ACME');
-  b = await seedTenant(t.admin, 'GLOBEX');
-  await addKey(a.tenantId, 'admin', adminKey.a);
-  await addKey(b.tenantId, 'admin', adminKey.b);
-  const c = await seedTenant(t.admin, 'INITECH');
-  await addKey(c.tenantId, 'admin', adminKey.c);
-  await addKey(a.tenantId, 'ingest', ingestKey.a);
-  topic = await createTopic(PARTITIONS);
-  redis = await connectRedis({ url: inject('redis').url, onError: () => undefined });
-  cleanups.push(() => redis.close());
-  offsets = await connectOffsetReader({
-    brokers: brokers(),
-    clientId: 'api-test',
-    logger: silentLogger,
-  });
-  cleanups.push(() => offsets.disconnect());
-  producer = await connectProducer({
-    brokers: brokers(),
-    clientId: 'api-test',
-    logger: silentLogger,
-  });
-  cleanups.push(() => producer.disconnect());
-  app = await createApiApp(
-    wireApi({
-      db: t.db,
-      clickhouse: ch.client,
-      redis,
-      offsets,
-      logger: silentLogger,
-      clock: { nowMs: () => Date.now() },
-      eventsTopic: topic,
-    }),
-  );
-  cleanups.push(() => app.close());
+  api = await startApi();
+  a = await api.tenant('ACME');
+  b = await api.tenant('GLOBEX');
+  c = await api.tenant('INITECH');
+  await api.addKey(a.tenantId, 'ingest', ingestKey);
 });
 afterAll(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup();
+  await api.close();
 });
 
 function get(url: string, token?: string) {
-  const adapter = app.getHttpAdapter() as unknown as NodeAdapter;
-  return adapter.inject({
-    method: 'GET',
-    url,
-    headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
-  });
+  return api.request('GET', url, token === undefined ? {} : { token });
 }
 
 const EVENT_TS = Date.UTC(2026, 11, 3, 18, 0);
 
 /** Appends the event to the topic, as ingest would; the sink has not stored it yet. */
 async function append(tenantId: string, customerId: string, txn: string): Promise<void> {
-  await producer.send(topic, [
+  await api.producer.send(api.topic, [
     {
       key: messageKey(tenantId, txn),
       value: encodeEnvelope({
@@ -134,7 +53,7 @@ async function append(tenantId: string, customerId: string, txn: string): Promis
 /** What the sink does for one stored copy (LLD 3 §3.1), then marks every partition caught up. */
 async function store(tenantId: string, customerId: string, txn: string): Promise<void> {
   await insertEvents(
-    ch.client,
+    api.ch.client,
     [
       {
         tenantId,
@@ -150,7 +69,7 @@ async function store(tenantId: string, customerId: string, txn: string): Promise
     ],
     `api-test:${randomUUID()}`,
   );
-  await t.db.withSinkTx((tx) =>
+  await api.t.db.withSinkTx((tx) =>
     tx.asTenant(tenantId, () =>
       registerEvents(tx, tenantId, [
         { transactionId: txn, customerId, eventTs: new Date(EVENT_TS) },
@@ -161,9 +80,9 @@ async function store(tenantId: string, customerId: string, txn: string): Promise
 }
 
 async function catchUp(): Promise<void> {
-  const ends = await offsets.endOffsets(topic);
-  await t.db.withSinkTx(async (tx) => {
-    for (const [partition, end] of ends) await advanceWatermark(tx, topic, partition, end);
+  const ends = await api.offsets.endOffsets(api.topic);
+  await api.t.db.withSinkTx(async (tx) => {
+    for (const [partition, end] of ends) await advanceWatermark(tx, api.topic, partition, end);
   });
 }
 
@@ -186,26 +105,26 @@ describe('authentication and errors (LLD 6 §1)', () => {
   });
 
   it('refuses an ingest key with 403 (FR-TEN-04)', async () => {
-    const res = await get('/v1/events/evt_1', ingestKey.a);
+    const res = await get('/v1/events/evt_1', ingestKey);
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ code: 'insufficient_scope' });
   });
 
   it('answers an unknown route with a 404 Problem', async () => {
-    const res = await get('/v1/nothing-here', adminKey.a);
+    const res = await get('/v1/nothing-here', a.adminKey);
     expect(res.statusCode).toBe(404);
     expect(res.json()).toMatchObject({ code: 'not_found' });
   });
 
   it('refuses a transaction_id longer than 128 characters with 400, accepts 128', async () => {
-    const res = await get(`/v1/events/${'x'.repeat(129)}`, adminKey.a);
+    const res = await get(`/v1/events/${'x'.repeat(129)}`, a.adminKey);
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({
       code: 'invalid_request',
       detail: 'transaction_id must be 1 to 128 printable ASCII characters',
     });
     await catchUp();
-    const longest = await get(`/v1/events/${'x'.repeat(128)}`, adminKey.a);
+    const longest = await get(`/v1/events/${'x'.repeat(128)}`, a.adminKey);
     expect(longest.statusCode).toBe(404);
     expect(longest.json()).toMatchObject({ code: 'not_found' });
   });
@@ -213,14 +132,14 @@ describe('authentication and errors (LLD 6 §1)', () => {
   it('limits a tenant to 50 requests/s with 429 and Retry-After, per tenant (LLD 6 §1)', async () => {
     // An invalid id is refused by the handler after the guard, so each request is cheap.
     const url = `/v1/events/${'x'.repeat(129)}`;
-    const responses = await Promise.all(Array.from({ length: 70 }, () => get(url, adminKey.c)));
+    const responses = await Promise.all(Array.from({ length: 70 }, () => get(url, c.adminKey)));
     const limited = responses.filter((r) => r.statusCode === 429);
     expect(limited.length).toBeGreaterThan(0);
     expect(responses.filter((r) => r.statusCode === 400).length).toBeLessThan(70);
     expect(limited[0]?.headers['retry-after']).toMatch(/^[1-9][0-9]*$/);
     expect(limited[0]?.json()).toMatchObject({ code: 'rate_limited', status: 429 });
     // Another tenant's bucket is untouched.
-    expect((await get(url, adminKey.b)).statusCode).toBe(400);
+    expect((await get(url, b.adminKey)).statusCode).toBe(400);
   });
 
   it('serves health without a key', async () => {
@@ -238,7 +157,7 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
     // Four more copies reach the sink: each is counted as a duplicate (BR-10).
     for (let i = 0; i < 4; i += 1) await store(a.tenantId, a.customerId, 'evt_counted');
 
-    const res = await get('/v1/events/evt_counted', adminKey.a);
+    const res = await get('/v1/events/evt_counted', a.adminKey);
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('"properties":{"tokens":123456789.123456789012}');
     const body = res.json<{ first_seen_at: string; last_duplicate_at: string }>();
@@ -256,13 +175,13 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
   it('decodes a percent-encoded transaction_id', async () => {
     const txn = 'order 42/line#7';
     await store(a.tenantId, a.customerId, txn);
-    const res = await get(`/v1/events/${encodeURIComponent(txn)}`, adminKey.a);
+    const res = await get(`/v1/events/${encodeURIComponent(txn)}`, a.adminKey);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ transaction_id: txn, status: 'counted' });
   });
 
   it('shows a rejected event with its stage and reason', async () => {
-    await insertRejections(ch.client, [
+    await insertRejections(api.ch.client, [
       {
         tenantId: a.tenantId,
         rejectedAtMs: EVENT_TS,
@@ -272,7 +191,7 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
         sample: '{}',
       },
     ]);
-    const res = await get('/v1/events/evt_rejected', adminKey.a);
+    const res = await get('/v1/events/evt_rejected', a.adminKey);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       transaction_id: 'evt_rejected',
@@ -286,12 +205,12 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
   it('answers pending while the sink is behind, then counted once it stores the event', async () => {
     await catchUp();
     await append(a.tenantId, a.customerId, 'evt_in_flight');
-    const pending = await get('/v1/events/evt_in_flight', adminKey.a);
+    const pending = await get('/v1/events/evt_in_flight', a.adminKey);
     expect(pending.statusCode).toBe(200);
     expect(pending.json()).toEqual({ transaction_id: 'evt_in_flight', status: 'pending' });
 
     await store(a.tenantId, a.customerId, 'evt_in_flight');
-    expect((await get('/v1/events/evt_in_flight', adminKey.a)).json()).toMatchObject({
+    expect((await get('/v1/events/evt_in_flight', a.adminKey)).json()).toMatchObject({
       status: 'counted',
       duplicate_count: 0,
     });
@@ -299,14 +218,14 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
 
   it('answers 404 not_found for an unknown id once the sink has caught up', async () => {
     await catchUp();
-    const res = await get('/v1/events/evt_never_sent', adminKey.a);
+    const res = await get('/v1/events/evt_never_sent', a.adminKey);
     expect(res.statusCode).toBe(404);
     expect(res.json()).toMatchObject({ code: 'not_found', status: 404 });
   });
 
   it("isolation: tenant B's key on tenant A's transaction_id returns 404 (FR-TEN-07)", async () => {
     await store(a.tenantId, a.customerId, 'evt_only_a');
-    await insertRejections(ch.client, [
+    await insertRejections(api.ch.client, [
       {
         tenantId: a.tenantId,
         rejectedAtMs: EVENT_TS,
@@ -316,9 +235,9 @@ describe('GET /v1/events/{transaction_id} (FR-ING-10, ADR-019)', () => {
         sample: '{}',
       },
     ]);
-    expect((await get('/v1/events/evt_only_a', adminKey.a)).statusCode).toBe(200);
+    expect((await get('/v1/events/evt_only_a', a.adminKey)).statusCode).toBe(200);
     for (const txn of ['evt_only_a', 'evt_rejected_a']) {
-      const res = await get(`/v1/events/${txn}`, adminKey.b);
+      const res = await get(`/v1/events/${txn}`, b.adminKey);
       expect(res.statusCode).toBe(404);
       expect(res.json()).toMatchObject({ code: 'not_found' });
     }

@@ -31,3 +31,12 @@ export {
   utf8Length,
 } from './json.ts';
 export type { RawJson } from './json.ts';
+export {
+  AGGREGATIONS,
+  createMetricSchema,
+  METRIC_LIMITS,
+  metricDefinitionSchema,
+  metricFilterSchema,
+  PAGE_LIMITS,
+} from './catalog.ts';
+export type { CreateMetricRequest, MetricDefinitionRequest } from './catalog.ts';

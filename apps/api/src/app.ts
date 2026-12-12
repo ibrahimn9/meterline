@@ -2,13 +2,8 @@ import 'reflect-metadata';
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { Controller, Get, Inject, Injectable, Param, Req, Res, UseGuards } from '@nestjs/common';
-import type {
-  CanActivate,
-  ExecutionContext,
-  INestApplication,
-  LoggerService,
-} from '@nestjs/common';
+import { Controller, Get, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import type { INestApplication, LoggerService } from '@nestjs/common';
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface.js';
 import { NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
@@ -16,41 +11,14 @@ import { transactionIdSchema } from '@meterline/contracts';
 import type { Logger } from '@meterline/observability';
 
 import { renderLookup } from './events/event-lookup.ts';
-import { contextOf, keyOf } from './http/context.ts';
+import { MetricsController } from './catalog/metrics.ts';
+import { keyOf } from './http/context.ts';
+import { AdminKeyGuard, WIRED } from './http/guard.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
-import { MANAGEMENT_RATE_LIMIT } from './wire.ts';
 import type { WiredApi } from './wire.ts';
-
-const WIRED = Symbol('WiredApi');
 
 // Constructor parameters carry explicit @Inject tokens, so dependency injection never relies on
 // emitDecoratorMetadata (which the test transform does not produce).
-
-/** Admin keys only (LLD 6 §1): an ingest key gets 403, anything else 401. */
-@Injectable()
-class AdminKeyGuard implements CanActivate {
-  private readonly wired: WiredApi;
-  constructor(@Inject(WIRED) wired: WiredApi) {
-    this.wired = wired;
-  }
-
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const http = context.switchToHttp();
-    const req = http.getRequest<IncomingMessage>();
-    const ctx = contextOf(req, http.getResponse<ServerResponse>(), this.wired.logger);
-    const outcome = await this.wired.authenticator.authenticate(req.headers.authorization);
-    if (!outcome.ok) throw new ApiProblem(outcome.code);
-    ctx.key = outcome.key;
-    // LLD 6 §1: 50 requests/s per tenant on the management API.
-    const taken = await this.wired.limiter.take(outcome.key.tenantId, 1, MANAGEMENT_RATE_LIMIT);
-    if (!taken.allowed) {
-      const problem = new ApiProblem('rate_limited', 'the management API allows 50 requests/s');
-      problem.retryAfterSeconds = taken.retryAfterSeconds;
-      throw problem;
-    }
-    return true;
-  }
-}
 
 @Controller('v1/events')
 @UseGuards(AdminKeyGuard)
@@ -138,7 +106,7 @@ export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
   });
   const app = await NestFactory.create(
     {
-      controllers: [EventsController, HealthController],
+      controllers: [EventsController, MetricsController, HealthController],
       providers: [{ provide: WIRED, useValue: wired }],
     },
     // The router's default refuses parameters over 100 characters before any guard runs; ids go

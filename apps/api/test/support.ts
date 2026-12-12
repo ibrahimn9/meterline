@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+
+import { createTestClickHouse } from '@meterline/clickhouse/testing';
+import type { TestClickHouse } from '@meterline/clickhouse/testing';
+import { createTestDatabase, seedTenant } from '@meterline/db/testing';
+import type { SeededTenant, TestDatabase } from '@meterline/db/testing';
+import { connectOffsetReader, connectProducer } from '@meterline/log';
+import type { LogProducer, OffsetReader } from '@meterline/log';
+import { brokers, createTopic, silentLogger } from '@meterline/log/testing';
+import { connectRedis } from '@meterline/redis';
+import type { Redis } from '@meterline/redis';
+import type { INestApplication } from '@nestjs/common';
+import type { NodeAdapter } from '@nestjs/platform-node';
+import { inject } from 'vitest';
+
+import { createApiApp } from '../src/app.ts';
+import { wireApi } from '../src/wire.ts';
+
+// Provided by the db, clickhouse, log and redis global setups of the integration run.
+declare module 'vitest' {
+  export interface ProvidedContext {
+    pgAdminUrl: string;
+    clickhouse: { url: string; username: string; password: string };
+    redpanda: { brokers: string };
+    redis: { url: string };
+  }
+}
+
+export interface Tenant extends SeededTenant {
+  /** An admin key of this tenant (LLD 6 §1). */
+  adminKey: string;
+}
+
+export interface ApiHarness {
+  t: TestDatabase;
+  ch: TestClickHouse;
+  offsets: OffsetReader;
+  producer: LogProducer;
+  app: INestApplication;
+  /** The events topic of this harness (ADR-019 pending check). */
+  topic: string;
+  /** A seeded tenant with an admin key; `prefix` must be unique per harness. */
+  tenant(prefix: string): Promise<Tenant>;
+  addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void>;
+  request(
+    method: 'GET' | 'POST',
+    url: string,
+    options?: { token?: string; body?: unknown; headers?: Record<string, string> },
+  ): ReturnType<NodeAdapter['inject']>;
+  close(): Promise<void>;
+}
+
+/** The api on its own databases and topic, as main.ts wires it. */
+export async function startApi(): Promise<ApiHarness> {
+  const cleanups: (() => Promise<unknown>)[] = [];
+  const close = async (): Promise<void> => {
+    for (const cleanup of cleanups.reverse()) await cleanup();
+  };
+  try {
+    const t = await createTestDatabase();
+    cleanups.push(() => t.drop());
+    const ch = await createTestClickHouse();
+    cleanups.push(() => ch.drop());
+    const topic = await createTopic(3);
+    const redis: Redis = await connectRedis({ url: inject('redis').url, onError: () => undefined });
+    cleanups.push(() => redis.close());
+    const offsets = await connectOffsetReader({
+      brokers: brokers(),
+      clientId: 'api-test',
+      logger: silentLogger,
+    });
+    cleanups.push(() => offsets.disconnect());
+    const producer = await connectProducer({
+      brokers: brokers(),
+      clientId: 'api-test',
+      logger: silentLogger,
+    });
+    cleanups.push(() => producer.disconnect());
+    const app = await createApiApp(
+      wireApi({
+        db: t.db,
+        clickhouse: ch.client,
+        redis,
+        offsets,
+        logger: silentLogger,
+        clock: { nowMs: () => Date.now() },
+        eventsTopic: topic,
+      }),
+    );
+    cleanups.push(() => app.close());
+
+    const addKey = async (tenantId: string, scope: 'admin' | 'ingest', token: string) => {
+      await t.admin.query(
+        `INSERT INTO api_keys (tenant_id, name, scope, display_prefix, key_hash)
+         VALUES ($1, $2, $3::api_key_scope, $4, sha256(convert_to($5, 'UTF8')))`,
+        [tenantId, scope, scope, token.slice(0, 14), token],
+      );
+    };
+    const adapter = app.getHttpAdapter() as unknown as NodeAdapter;
+    return {
+      t,
+      ch,
+      offsets,
+      producer,
+      app,
+      topic,
+      addKey,
+      async tenant(prefix) {
+        const seeded = await seedTenant(t.admin, prefix);
+        // Unique per run: the key cache in the shared Redis outlives the test database.
+        const adminKey = `ml_admin_${randomUUID()}`;
+        await addKey(seeded.tenantId, 'admin', adminKey);
+        return { ...seeded, adminKey };
+      },
+      request(method, url, options = {}) {
+        return adapter.inject({
+          method,
+          url,
+          ...(options.body === undefined
+            ? {}
+            : {
+                payload:
+                  typeof options.body === 'string' ? options.body : JSON.stringify(options.body),
+              }),
+          headers: {
+            ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(options.token === undefined ? {} : { authorization: `Bearer ${options.token}` }),
+            ...options.headers,
+          },
+        });
+      },
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

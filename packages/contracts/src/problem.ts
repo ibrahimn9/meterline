@@ -54,6 +54,7 @@ export const API_ERRORS = {
   insufficient_scope: { status: 403, title: 'API key cannot use the management API' },
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
+  already_exists: { status: 409, title: 'A resource with this code already exists' },
   payload_too_large: { status: 413, title: 'Request body is too large' },
   idempotency_key_reused: {
     status: 422,

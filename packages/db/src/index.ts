@@ -15,3 +15,11 @@ export {
   storeIdempotentResponse,
 } from './idempotency.ts';
 export type { IdempotencyClaim, StoredResponse } from './idempotency.ts';
+export { addMetricVersion, createMetric, getMetric, listMetrics } from './metrics.ts';
+export type {
+  MetricAggregation,
+  MetricDefinitionInput,
+  MetricFilterRecord,
+  MetricRecord,
+  MetricVersionRecord,
+} from './metrics.ts';
