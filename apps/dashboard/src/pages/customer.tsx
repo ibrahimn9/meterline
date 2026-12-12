@@ -615,7 +615,20 @@ function Estimate({ customerId }: { customerId: string }) {
       get<UpcomingInvoice>(`/v1/customers/${customerId}/upcoming-invoice`, signal),
     retry: false,
   });
+  const toast = useToast();
   const e = estimate.data;
+  // LLD 4 §7: the API caches an estimate for 30 s per customer, so a refresh inside that window
+  // returns the same computation; say so instead of looking like nothing happened.
+  const refresh = async () => {
+    const before = e?.computed_at;
+    const result = await estimate.refetch();
+    const after = result.data?.computed_at;
+    if (before !== undefined && after === before) {
+      toast(
+        `Estimates are cached for 30 s; a new one is computed after ${time(new Date(Date.parse(after) + 30_000).toISOString())} UTC.`,
+      );
+    }
+  };
   return (
     <section className="card">
       <div className="card-head">
@@ -624,7 +637,7 @@ function Estimate({ customerId }: { customerId: string }) {
           type="button"
           className="link-btn"
           title="Recompute (results are cached up to 30 s)"
-          onClick={() => void estimate.refetch()}
+          onClick={() => void refresh()}
         >
           <Icon name="refresh-cw" size={14} /> Refresh
         </button>

@@ -8,5 +8,5 @@
     "types": ["vite/client", "node"],
     "paths": { "@ui-assets/*": ["../../system-design/05-ui-ux/assets/*"] }
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

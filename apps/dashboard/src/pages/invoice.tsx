@@ -87,7 +87,7 @@ export function InvoicePage() {
         title={
           <>
             {inv.number ?? 'Draft invoice'}{' '}
-            {inv.number === null ? null : <CopyId value={inv.number} full />}{' '}
+            {inv.number === null ? null : <CopyId value={inv.number} iconOnly />}{' '}
             <Status
               entity="invoice"
               status={inv.status}

@@ -4,7 +4,7 @@
  * and a table view of the same data. Values are counts and quantities, never money in floats:
  * money charts take the formatted labels with them.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export interface Point {
   /** Axis label, e.g. "12 Dec" or "14:00". */
@@ -14,8 +14,29 @@ export interface Point {
   display?: string;
 }
 
-const W = 720;
+/** Drawn at the card's own pixel width, so ticks stay 12 px whatever the layout. */
+const FALLBACK_W = 720;
 const H = 200;
+/** Horizontal padding of .chart-wrap (2 × --ml-space-4). */
+const WRAP_PAD = 32;
+
+function useWidth() {
+  const ref = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(FALLBACK_W);
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined)
+        setWidth(Math.max(240, Math.floor(entry.contentRect.width) - WRAP_PAD));
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, width] as const;
+}
 const PAD = { top: 12, right: 12, bottom: 24, left: 52 };
 
 function niceMax(max: number): number {
@@ -77,6 +98,7 @@ export function TimeChart({
   const [table, setTable] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const id = useId();
+  const [card, W] = useWidth();
   const max = niceMax(Math.max(0, ...points.map((p) => p.value)));
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
@@ -88,12 +110,15 @@ export function TimeChart({
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`)
     .join('');
   const area = `${line}L${x(points.length - 1).toFixed(1)},${String(PAD.top + innerH)}L${x(0).toFixed(1)},${String(PAD.top + innerH)}Z`;
-  const labelEvery = Math.max(1, Math.ceil(points.length / 8));
+  const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(innerW / 72))));
   const hovered = hover === null ? undefined : points[hover];
   const barW = Math.max(2, Math.min(24, slot - 2));
+  // A line's first and last points sit on the plot edges: their labels grow inwards.
+  const anchor = (i: number) =>
+    kind === 'columns' ? 'middle' : i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle';
 
   return (
-    <section className="card chart-card" aria-labelledby={`${id}-t`}>
+    <section ref={card} className="card chart-card" aria-labelledby={`${id}-t`}>
       <div className="card-head">
         <h3 id={`${id}-t`}>{title}</h3>
         <button
@@ -114,6 +139,8 @@ export function TimeChart({
           <svg
             className="chart"
             viewBox={`0 0 ${String(W)} ${String(H)}`}
+            width={W}
+            height={H}
             role="img"
             aria-label={`${title}. ${summary(points, unit)}`}
             onMouseLeave={() => {
@@ -136,7 +163,7 @@ export function TimeChart({
             ))}
             {points.map((p, i) =>
               i % labelEvery === 0 ? (
-                <text key={p.label} className="tick" x={x(i)} y={H - 6} textAnchor="middle">
+                <text key={p.label} className="tick" x={x(i)} y={H - 6} textAnchor={anchor(i)}>
                   {p.label}
                 </text>
               ) : null,
@@ -200,10 +227,12 @@ export function RankedBars({
   title,
   rows,
   empty,
+  loading = false,
 }: {
   title: string;
   rows: readonly { label: string; value: number; display: string }[];
   empty: string;
+  loading?: boolean;
 }) {
   const max = Math.max(0, ...rows.map((r) => r.value));
   return (
@@ -211,7 +240,11 @@ export function RankedBars({
       <div className="card-head">
         <h3>{title}</h3>
       </div>
-      {rows.length === 0 ? (
+      {loading ? (
+        <p className="pad" aria-busy="true">
+          <span className="skeleton" />
+        </p>
+      ) : rows.length === 0 ? (
         <p className="meta pad">{empty}</p>
       ) : (
         <table className="ranked">

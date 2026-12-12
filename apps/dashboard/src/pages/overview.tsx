@@ -34,6 +34,9 @@ export function change(current: number, previous: number): string | null {
   return `${pct >= 0 ? '▲' : '▼'} ${String(Math.abs(pct))}% vs previous period`;
 }
 
+/** The final layout's shape while a figure loads (no spinners for loads, UI/UX 5). */
+const LOADING = <span className="skeleton" aria-hidden="true" />;
+
 export function OverviewPage() {
   const summary = useQuery({
     queryKey: ['invoice-summary'],
@@ -91,7 +94,7 @@ export function OverviewPage() {
       ) : (
         <section className="hero" aria-busy={s === undefined}>
           <div className="meta">Billed this period</div>
-          <div className="hero-figure">{s === undefined ? '…' : money(s.billed)}</div>
+          <div className="hero-figure">{s === undefined ? LOADING : money(s.billed)}</div>
           <div className="meta">
             {s === undefined
               ? ' '
@@ -109,11 +112,13 @@ export function OverviewPage() {
       <div className="tiles">
         <Link to="/events" className="tile">
           <span className="tile-label">Events, last 24 h</span>
-          <span className="tile-value">{d === undefined ? '…' : count(d.totals.accepted)}</span>
+          <span className="tile-value">{d === undefined ? LOADING : count(d.totals.accepted)}</span>
           <span className="tile-context">
-            {d === undefined || handled === 0
-              ? 'No events received'
-              : `${((d.totals.accepted / handled) * 100).toFixed(1)}% accepted`}
+            {d === undefined
+              ? LOADING
+              : handled === 0
+                ? 'No events received'
+                : `${((d.totals.accepted / handled) * 100).toFixed(1)}% accepted`}
           </span>
         </Link>
         <Link
@@ -123,12 +128,14 @@ export function OverviewPage() {
         >
           <span className="tile-label">Payments failed</span>
           <span className="tile-value">
-            {s === undefined ? '…' : count(s.payment_failed.invoice_count)}
+            {s === undefined ? LOADING : count(s.payment_failed.invoice_count)}
           </span>
           <span className="tile-context">
-            {s === undefined || s.payment_failed.invoice_count === 0
-              ? 'Nothing at risk'
-              : `${money(s.payment_failed.at_risk)} at risk →`}
+            {s === undefined
+              ? LOADING
+              : s.payment_failed.invoice_count === 0
+                ? 'Nothing at risk'
+                : `${money(s.payment_failed.at_risk)} at risk →`}
           </span>
         </Link>
         <Link
@@ -138,13 +145,15 @@ export function OverviewPage() {
           <span className="tile-label">Webhook dead letters</span>
           <span className="tile-value">
             {dead.data === undefined
-              ? '…'
+              ? LOADING
               : `${count(dead.data.data.length)}${dead.data.next_cursor === null ? '' : '+'}`}
           </span>
           <span className="tile-context">
-            {dead.data?.data.length === 0
-              ? 'All deliveries arrived'
-              : 'Redeliver from the endpoint page'}
+            {dead.data === undefined
+              ? LOADING
+              : dead.data.data.length === 0
+                ? 'All deliveries arrived'
+                : 'Redeliver from the endpoint page'}
           </span>
         </Link>
         <Link
@@ -154,7 +163,7 @@ export function OverviewPage() {
           <span className="tile-label">Sink lag</span>
           <span className="tile-value">
             {d === undefined
-              ? '…'
+              ? LOADING
               : d.sink.caught_up
                 ? '0 s'
                 : d.sink.lag_seconds === null
@@ -162,7 +171,7 @@ export function OverviewPage() {
                   : `${d.sink.lag_seconds.toFixed(1)} s`}
           </span>
           <span className="tile-context">
-            {d?.sink.caught_up === false ? 'Storing events' : 'All events stored'}
+            {d === undefined ? LOADING : d.sink.caught_up ? 'All events stored' : 'Storing events'}
           </span>
         </Link>
       </div>
@@ -179,6 +188,7 @@ export function OverviewPage() {
         <RankedBars
           title="Billed by plan, this period"
           empty="No invoices issued this period yet."
+          loading={s === undefined}
           rows={(s?.by_plan ?? []).map((p) => ({
             label: p.plan.name,
             value: p.billed_cents,

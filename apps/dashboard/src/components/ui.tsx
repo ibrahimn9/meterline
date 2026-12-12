@@ -78,7 +78,16 @@ export function Button({
 }
 
 /** Mono, middle-truncated; a click copies the full value (UI/UX 5, copyable identifier). */
-export function CopyId({ value, full = false }: { value: string; full?: boolean }) {
+export function CopyId({
+  value,
+  full = false,
+  iconOnly = false,
+}: {
+  value: string;
+  full?: boolean;
+  /** Next to a heading that already shows the value: only the copy icon. */
+  iconOnly?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -92,15 +101,16 @@ export function CopyId({ value, full = false }: { value: string; full?: boolean 
   return (
     <button
       type="button"
-      className="copy-id"
+      className={iconOnly ? 'copy-id icon-only' : 'copy-id'}
       title={`Copy ${value}`}
+      aria-label={iconOnly ? `Copy ${value}` : undefined}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
           setCopied(true);
         });
       }}
     >
-      {full ? value : shortId(value)}
+      {iconOnly ? null : full ? value : shortId(value)}
       <Icon name="copy" size={14} />
       <span aria-live="polite" className="copied">
         {copied ? 'Copied' : ''}

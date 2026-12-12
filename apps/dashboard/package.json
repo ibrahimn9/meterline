@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Dashboard SPA: screens S1–S10 of system-design/05-ui-ux, served as static files.",
+  "description": "Dashboard SPA: screens S1\u2013S10 of system-design/05-ui-ux, served as static files.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@meterline/contracts": "workspace:*",
+    "@playwright/test": "1.66.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",

@@ -118,6 +118,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Run the worker against the dev stack (after `pnpm build`; needs `DATABASE_SYSTEM_URL`) | `PORT=3003 node --env-file=infra/compose/.env apps/worker/dist/main.js` |
 | Run the dashboard dev server (Vite; proxies `/v1` to the API on 3002, `API_ORIGIN` overrides) | `pnpm --filter @meterline/dashboard dev` |
 | Build the dashboard alone (static files in `apps/dashboard/dist`; `VITE_PUBLIC_API_URL` sets the host in copyable curl commands) | `pnpm --filter @meterline/dashboard build` |
+| Dashboard E2E smoke (Playwright; needs the dev stack up, `pnpm db:migrate` and `pnpm build`; starts the four services and Vite on their own ports) | `pnpm e2e` |
 | Regenerate the OpenAPI file after changing `packages/contracts/src/openapi.ts` (a unit test fails while it is stale) | `pnpm openapi:generate` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
