@@ -44,6 +44,8 @@ export interface ApiParts {
   lookupHost?: HostLookup;
   /** Stripe test mode (ADR-010); tests pass the in-memory gateway (ADR-023). */
   stripe: StripeGateway;
+  /** STRIPE_WEBHOOK_SECRET: verifies Stripe's webhook signatures (NFR-SEC-05). */
+  stripeWebhookSecret: string;
   /** PUBLIC_APP_URL: where Stripe's hosted pages send the customer back. */
   publicAppUrl: string;
 }
@@ -65,6 +67,7 @@ export interface WiredApi {
   secretBox: SecretBox;
   lookupHost: HostLookup;
   stripe: StripeGateway;
+  stripeWebhookSecret: string;
   publicAppUrl: string;
   /**
    * Stripe live mode. Always false in v1: the startup guard refuses any key but sk_test_ (M5),
@@ -118,6 +121,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     secretBox: createSecretBox(parts.masterKey),
     lookupHost: parts.lookupHost ?? systemLookup,
     stripe: parts.stripe,
+    stripeWebhookSecret: parts.stripeWebhookSecret,
     publicAppUrl: parts.publicAppUrl.replace(/\/+$/, ''),
     liveMode: false,
     logger,

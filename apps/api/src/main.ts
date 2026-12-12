@@ -19,6 +19,7 @@ const env = loadEnv(
     'REDPANDA_BROKERS',
     'APP_MASTER_KEY',
     'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
     'PUBLIC_APP_URL',
     'PORT',
     'LOG_LEVEL',
@@ -61,6 +62,7 @@ const app = await createApiApp(
     masterKey: env.APP_MASTER_KEY,
     // Refuses any key but sk_test_ (NFR-SEC-04).
     stripe: createStripeGateway(env.STRIPE_SECRET_KEY),
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
     publicAppUrl: env.PUBLIC_APP_URL,
   }),
 );

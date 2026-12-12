@@ -14301,6 +14301,149 @@
         }
       }
     },
+    "/v1/stripe/webhook": {
+      "post": {
+        "operationId": "receiveStripeWebhook",
+        "summary": "Stripe's webhook: verified, stored once, processed by the worker",
+        "tags": ["Payments"],
+        "description": "Requirements: FR-PAY-02, NFR-SEC-05.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "description": "Checked over the raw body with STRIPE_WEBHOOK_SECRET, 300 s tolerance (LLD 5 §A.3).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "t=1765548180,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
+                  }
+                },
+                "required": ["id", "type", "data"],
+                "additionalProperties": {}
+              },
+              "example": {
+                "id": "evt_1Q2w3e4r5t6y7u8i",
+                "object": "event",
+                "type": "payment_intent.succeeded",
+                "data": {
+                  "object": {
+                    "id": "pi_3Q1a2b3c4d5e6f7g",
+                    "object": "payment_intent"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored (or already stored). The object is fetched from Stripe before anything changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": ["received"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "received": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_signature`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_signature": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_signature",
+                      "title": "Stripe-Signature does not verify",
+                      "status": 400,
+                      "code": "invalid_signature",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "operationId": "live",

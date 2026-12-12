@@ -20,6 +20,18 @@ export interface RawBody {
 }
 
 export async function readJsonBody(req: IncomingMessage, max = MAX_BODY_BYTES): Promise<RawBody> {
+  const bytes = await readRawBody(req, max);
+  let value: unknown;
+  try {
+    value = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    throw new ApiProblem('invalid_request', 'the body is not valid JSON');
+  }
+  return { bytes, value };
+}
+
+/** The bytes as received, for signatures computed over them (Stripe, LLD 5 §A.3). */
+export async function readRawBody(req: IncomingMessage, max: number): Promise<Buffer> {
   const declared = Number(req.headers['content-length']);
   if (Number.isFinite(declared) && declared > max) throw tooLarge(max);
   const chunks: Buffer[] = [];
@@ -29,14 +41,7 @@ export async function readJsonBody(req: IncomingMessage, max = MAX_BODY_BYTES): 
     if (size > max) throw tooLarge(max);
     chunks.push(chunk);
   }
-  const bytes = Buffer.concat(chunks);
-  let value: unknown;
-  try {
-    value = JSON.parse(bytes.toString('utf8'));
-  } catch {
-    throw new ApiProblem('invalid_request', 'the body is not valid JSON');
-  }
-  return { bytes, value };
+  return Buffer.concat(chunks);
 }
 
 /**

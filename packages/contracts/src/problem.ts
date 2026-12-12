@@ -50,6 +50,7 @@ export function ingestProblem(
  */
 export const API_ERRORS = {
   invalid_request: { status: 400, title: 'Request is malformed' },
+  invalid_signature: { status: 400, title: 'Stripe-Signature does not verify' },
   unauthorized: { status: 401, title: 'Missing, invalid or revoked API key' },
   insufficient_scope: { status: 403, title: 'API key cannot use the management API' },
   not_found: { status: 404, title: 'Not found' },

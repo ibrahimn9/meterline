@@ -39,6 +39,7 @@ import {
   pricingPreviewResponse,
   problemResponse,
   rotatedSecretResponse,
+  stripeWebhookResponse,
   subscriptionResponse,
   upcomingInvoiceResponse,
   usageBreakdownResponse,
@@ -1818,6 +1819,45 @@ export const OPERATIONS: readonly Operation[] = [
       },
     },
     problems: ['not_found', 'endpoint_disabled', 'idempotency_key_reused'],
+  },
+  {
+    method: 'post',
+    path: '/v1/stripe/webhook',
+    operationId: 'receiveStripeWebhook',
+    summary: "Stripe's webhook: verified, stored once, processed by the worker",
+    tag: 'Payments',
+    scope: 'public',
+    requirements: ['FR-PAY-02', 'NFR-SEC-05'],
+    service: 'api',
+    parameters: [
+      {
+        name: 'Stripe-Signature',
+        in: 'header',
+        description:
+          'Checked over the raw body with STRIPE_WEBHOOK_SECRET, 300 s tolerance (LLD 5 §A.3).',
+        required: true,
+        schema: z.string(),
+        example: 't=1765548180,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd',
+      },
+    ],
+    body: {
+      schema: z.looseObject({ id: z.string(), type: z.string(), data: z.looseObject({}) }),
+      example: {
+        id: 'evt_1Q2w3e4r5t6y7u8i',
+        object: 'event',
+        type: 'payment_intent.succeeded',
+        data: { object: { id: 'pi_3Q1a2b3c4d5e6f7g', object: 'payment_intent' } },
+      },
+    },
+    responses: {
+      200: {
+        description:
+          'Stored (or already stored). The object is fetched from Stripe before anything changes.',
+        schema: stripeWebhookResponse,
+        example: { received: true },
+      },
+    },
+    problems: ['invalid_signature', 'payload_too_large', 'internal_error'],
   },
   {
     method: 'get',

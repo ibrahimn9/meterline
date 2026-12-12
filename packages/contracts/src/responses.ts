@@ -437,6 +437,8 @@ export const upcomingInvoiceResponse = z.object({
   lines: z.array(invoiceLineResponse.omit({ id: true })),
 });
 
+export const stripeWebhookResponse = z.object({ received: z.literal(true) });
+
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });
 
 export const webhookEndpointResponse = z.object({

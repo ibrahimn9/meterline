@@ -16,6 +16,7 @@ import { PlansController } from './catalog/plans.ts';
 import { PricingController } from './catalog/pricing.ts';
 import { CustomersController } from './customers/customers.ts';
 import { InvoicesController } from './invoices/invoices.ts';
+import { StripeWebhookController } from './stripe/webhook.ts';
 import { SubscriptionsController } from './subscriptions/subscriptions.ts';
 import { UsageController } from './usage/usage.ts';
 import { PeriodUsageController } from './usage/period-usage-controller.ts';
@@ -118,6 +119,7 @@ export const API_CONTROLLERS = [
   InvoicesController,
   WebhookEndpointsController,
   WebhookDeliveriesController,
+  StripeWebhookController,
   HealthController,
 ];
 

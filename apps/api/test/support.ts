@@ -47,6 +47,9 @@ function testLookup(host: string): Promise<string[]> {
 /** PUBLIC_APP_URL of the test api: Stripe's pages send the customer back here. */
 export const PUBLIC_APP_URL = 'https://app.meterline.example';
 
+/** STRIPE_WEBHOOK_SECRET of the test api: tests sign Stripe events with it. */
+export const STRIPE_WEBHOOK_SECRET = 'whsec_test_meterline_api';
+
 export interface Tenant extends SeededTenant {
   /** An admin key of this tenant (LLD 6 §1). */
   adminKey: string;
@@ -152,6 +155,7 @@ export async function startApi(): Promise<ApiHarness> {
         masterKey: MASTER_KEY,
         lookupHost: testLookup,
         stripe,
+        stripeWebhookSecret: STRIPE_WEBHOOK_SECRET,
         publicAppUrl: `${PUBLIC_APP_URL}/`,
       }),
     );
