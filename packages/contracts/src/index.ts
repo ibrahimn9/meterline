@@ -79,6 +79,8 @@ export {
   usageDailyResponse,
 } from './responses.ts';
 export { billingAddressSchema, createCustomerSchema, updateCustomerSchema } from './customers.ts';
+export { loginSchema, PASSWORD_MAX, PASSWORD_MIN, signupSchema } from './auth.ts';
+export type { LoginRequest, SignupRequest } from './auth.ts';
 export { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 export type {
   CreateWebhookEndpointRequest,

@@ -15,8 +15,8 @@ import type { MetricRecord, MetricVersionRecord } from '@meterline/db';
 import { isoFromClickHouse } from '../events/event-lookup.ts';
 import type { WiredApi } from '../wire.ts';
 import { parseBody, readJsonBody } from '../http/body.ts';
-import { keyOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
@@ -80,7 +80,7 @@ function notFound(code: string): ApiProblem {
 }
 
 @Controller('v1/metrics')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class MetricsController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -90,7 +90,7 @@ export class MetricsController {
   /** FR-MET-01..03. */
   @Post()
   async create(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createMetricSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
@@ -108,7 +108,7 @@ export class MetricsController {
 
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     const { metrics, hasMore } = await this.wired.db.withTenantTx(tenantId, (tx) =>
       listMetrics(tx, tenantId, page),
@@ -129,7 +129,7 @@ export class MetricsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const metric = await this.wired.db.withTenantTx(tenantId, (tx) =>
       getMetric(tx, tenantId, codeOf(code)),
     );
@@ -144,7 +144,7 @@ export class MetricsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const metricCode = codeOf(code);
     const body = await readJsonBody(req);
     const definition = parseBody(metricDefinitionSchema, body.value);
@@ -167,7 +167,7 @@ export class MetricsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const metricCode = codeOf(code);
     const body = await readJsonBody(req);
     const definition = parseBody(metricDefinitionSchema, body.value);

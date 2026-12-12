@@ -27,8 +27,8 @@ import type { SubscriptionRecord, Tx } from '@meterline/db';
 import { firstPeriod } from '@meterline/domain';
 
 import { parseBody, readEmptyBody, readJsonBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
 import { parseCustomerRef } from '../usage/usage.ts';
@@ -96,7 +96,7 @@ async function locked(tx: Tx, tenantId: string, id: string): Promise<Subscriptio
 }
 
 @Controller('v1/subscriptions')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class SubscriptionsController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -121,10 +121,10 @@ export class SubscriptionsController {
     before: SubscriptionRecord | null,
     after: SubscriptionRecord,
   ) {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     return recordAudit(tx, tenantId, {
-      actorType: 'api_key',
-      actorId: keyId,
+      actorType,
+      actorId,
       action,
       targetType: 'subscription',
       targetId: after.id,
@@ -137,7 +137,7 @@ export class SubscriptionsController {
   /** FR-SUB-01/02/03. */
   @Post()
   async create(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createSubscriptionSchema, body.value);
     const nowMs = this.wired.clock.nowMs();
@@ -212,7 +212,7 @@ export class SubscriptionsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const subscription = UUID.test(id)
       ? await this.wired.db.withTenantTx(tenantId, (tx) => getSubscription(tx, tenantId, id))
       : null;
@@ -231,7 +231,7 @@ export class SubscriptionsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const { when } = parseBody(terminateSubscriptionSchema, body.value);
     const changed: string[] = [];
@@ -285,7 +285,7 @@ export class SubscriptionsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     if (this.wired.liveMode) {
       throw new ApiProblem('live_mode', 'close-period-now is refused with live Stripe keys');
     }

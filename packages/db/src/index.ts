@@ -1,5 +1,26 @@
 export { createDb, TransactionClosedError } from './tx.ts';
-export type { ApiKeyRecord, Db, DbOptions, Row, SinkTx, Tx } from './tx.ts';
+export type {
+  ApiKeyRecord,
+  Db,
+  DbOptions,
+  LoginRecord,
+  Row,
+  SessionRecord,
+  SinkTx,
+  Tx,
+} from './tx.ts';
+export {
+  adminUser,
+  clearLoginFailures,
+  createTenantWithAdmin,
+  deleteSession,
+  extendSession,
+  insertSession,
+  recordLoginFailure,
+  tenantProfile,
+  uuidv7,
+} from './auth.ts';
+export type { AdminUser, NewTenant, TenantProfile } from './auth.ts';
 export { migrate, MigrationChangedError } from './migrate.ts';
 export type { MigrateOptions, MigrateResult } from './migrate.ts';
 export { findRegistryEntry, registerEvents, txnKey } from './registry.ts';

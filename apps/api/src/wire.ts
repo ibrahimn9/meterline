@@ -15,17 +15,21 @@ import {
   createCustomerCache,
   createEstimateCache,
   createKeyAuthenticator,
+  createLoginThrottle,
   createRateLimiter,
 } from '@meterline/redis';
 import type {
   CustomerCache,
   EstimateCache,
   KeyAuthenticator,
+  LoginThrottle,
   RateLimit,
   RateLimiter,
   Redis,
 } from '@meterline/redis';
 
+import { createSessionAuthenticator } from './auth/sessions.ts';
+import type { SessionAuthenticator } from './auth/sessions.ts';
 import { createEventLookup } from './events/event-lookup.ts';
 import type { EventLookup } from './events/event-lookup.ts';
 
@@ -53,9 +57,17 @@ export interface ApiParts {
 /** LLD 6 §1: 50 req/s per tenant; a burst of one second's worth. */
 export const MANAGEMENT_RATE_LIMIT: RateLimit = { ratePerSecond: 50, burst: 50 };
 
+/** NFR-SEC-08: sign-in and sign-up per client address: 10 at once, then one every 6 s. */
+export const AUTH_RATE_LIMIT: RateLimit = { ratePerSecond: 1 / 6, burst: 10 };
+
 export interface WiredApi {
   authenticator: KeyAuthenticator;
+  /** Dashboard sessions (ADR-024). */
+  sessions: SessionAuthenticator;
   limiter: RateLimiter;
+  /** Per client address on the public auth routes (NFR-SEC-08). */
+  authLimiter: RateLimiter;
+  loginThrottle: LoginThrottle;
   db: Db;
   clickhouse: ClickHouseClient;
   clock: Clock;
@@ -108,10 +120,20 @@ export function wireApi(parts: ApiParts): WiredApi {
       logger.warn({ err: error }, 'management rate limiter using the in-process fallback');
     },
   });
+  const authLimiter = createRateLimiter({
+    redis,
+    keyPrefix: 'rl:auth',
+    onFallback: (error) => {
+      logger.warn({ err: error }, 'auth rate limiter using the in-process fallback');
+    },
+  });
   const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
   return {
     authenticator,
+    sessions: createSessionAuthenticator({ db, clock }),
     limiter,
+    authLimiter,
+    loginThrottle: createLoginThrottle(redis),
     db,
     clickhouse,
     clock,

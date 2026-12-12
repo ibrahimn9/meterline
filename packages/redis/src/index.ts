@@ -23,3 +23,10 @@ export { createRateLimiter, rateLimitKey } from './rate-limiter.ts';
 export type { RateLimiter, RateLimiterOptions } from './rate-limiter.ts';
 export { createEstimateCache, ESTIMATE_TTL_SECONDS, estimateCacheKey } from './estimate-cache.ts';
 export type { EstimateCache } from './estimate-cache.ts';
+export {
+  createLoginThrottle,
+  LOGIN_MAX_FAILURES,
+  LOGIN_WINDOW_SECONDS,
+  loginThrottleKey,
+} from './login-throttle.ts';
+export type { LoginThrottle } from './login-throttle.ts';

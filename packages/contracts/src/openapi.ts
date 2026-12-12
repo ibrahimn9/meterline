@@ -11,6 +11,7 @@ import { customerExternalIdSchema, metricCodeSchema, transactionIdSchema } from 
 import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from './catalog.ts';
 import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
+import { loginSchema, signupSchema } from './auth.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
@@ -28,6 +29,7 @@ import {
   invoiceListResponse,
   invoiceResponse,
   invoiceVerificationResponse,
+  loggedOutResponse,
   lineEventsResponse,
   metricListResponse,
   metricPreviewResponse,
@@ -39,6 +41,7 @@ import {
   pricingPreviewResponse,
   problemResponse,
   rotatedSecretResponse,
+  sessionResponse,
   stripeWebhookResponse,
   subscriptionResponse,
   upcomingInvoiceResponse,
@@ -51,7 +54,8 @@ import {
   webhookTestResponse,
 } from './responses.ts';
 
-type Scope = 'admin' | 'ingest' | 'public';
+/** admin: an admin key or a dashboard session; session: a dashboard session only (ADR-024). */
+type Scope = 'admin' | 'ingest' | 'public' | 'session';
 
 interface Parameter {
   name: string;
@@ -163,6 +167,19 @@ const USAGE_PARAMS: readonly Parameter[] = [
 ];
 
 const T = '2026-12-12T14:03:00.000Z';
+const SESSION_EXAMPLE = {
+  user: { id: '0193b2c4-0000-7000-8000-0000000000a1', email: 'karim@acme.example' },
+  tenant: {
+    id: '0193b2c4-0000-7000-8000-0000000000a0',
+    name: 'Acme Robotics',
+    invoice_prefix: 'ACME',
+    grace_hours: 24,
+    created_at: T,
+  },
+  csrf_token: 'Jq4dXo9b0m3l1tq0QWm7sT5vN8yK2pRz',
+  expires_at: '2026-12-12T14:33:00.000Z',
+  test_mode: true,
+};
 const ID = '0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b';
 
 const llmTokensMetric = {
@@ -1822,6 +1839,101 @@ export const OPERATIONS: readonly Operation[] = [
   },
   {
     method: 'post',
+    path: '/v1/auth/signup',
+    operationId: 'signup',
+    summary: 'Create a tenant and its first admin, and sign in',
+    tag: 'Dashboard',
+    scope: 'public',
+    requirements: ['FR-TEN-01', 'NFR-SEC-03'],
+    service: 'api',
+    body: {
+      schema: signupSchema,
+      example: {
+        company_name: 'Acme Robotics',
+        email: 'karim@acme.example',
+        password: 'correct horse battery staple',
+      },
+    },
+    responses: {
+      201: {
+        description: 'Signed in: `Set-Cookie: ml_session=…; HttpOnly; Secure; SameSite=Lax`.',
+        schema: sessionResponse,
+        example: SESSION_EXAMPLE,
+      },
+    },
+    problems: [
+      'invalid_request',
+      'email_taken',
+      'invoice_prefix_taken',
+      'rate_limited',
+      'payload_too_large',
+      'internal_error',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/auth/login',
+    operationId: 'login',
+    summary: 'Sign in to the dashboard',
+    tag: 'Dashboard',
+    scope: 'public',
+    requirements: ['FR-TEN-02', 'NFR-SEC-08'],
+    service: 'api',
+    body: {
+      schema: loginSchema,
+      example: { email: 'karim@acme.example', password: 'correct horse battery staple' },
+    },
+    responses: {
+      200: {
+        description:
+          'Signed in. The session ends after 30 minutes without requests, and after 12 hours.',
+        schema: sessionResponse,
+        example: SESSION_EXAMPLE,
+      },
+    },
+    problems: [
+      'invalid_request',
+      'invalid_credentials',
+      'login_locked',
+      'rate_limited',
+      'payload_too_large',
+      'internal_error',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/auth/logout',
+    operationId: 'logout',
+    summary: 'End the dashboard session',
+    tag: 'Dashboard',
+    scope: 'session',
+    requirements: ['FR-TEN-02'],
+    service: 'api',
+    responses: {
+      200: {
+        description: 'The session is deleted and its cookie cleared.',
+        schema: loggedOutResponse,
+        example: { status: 'logged_out' },
+      },
+    },
+    problems: ['invalid_request'],
+  },
+  {
+    method: 'get',
+    path: '/v1/auth/session',
+    operationId: 'currentSession',
+    summary: 'Who is signed in, the tenant, and the CSRF token for writes',
+    tag: 'Dashboard',
+    scope: 'session',
+    requirements: ['FR-TEN-02'],
+    service: 'api',
+    responses: {
+      200: { description: 'The session.', schema: sessionResponse, example: SESSION_EXAMPLE },
+    },
+    problems: [],
+  },
+  {
+    method: 'post',
     path: '/v1/stripe/webhook',
     operationId: 'receiveStripeWebhook',
     summary: "Stripe's webhook: verified, stored once, processed by the worker",
@@ -1949,7 +2061,8 @@ function problemsOf(operation: Operation): Record<string, unknown> {
   const codes = [
     ...operation.problems,
     ...(operation.scope === 'public' ? [] : ['unauthorized', 'rate_limited']),
-    ...(operation.scope === 'admin' ? ['insufficient_scope'] : []),
+    ...(operation.scope === 'admin' ? ['insufficient_scope', 'csrf_failed'] : []),
+    ...(operation.scope === 'session' ? ['session_required', 'csrf_failed'] : []),
     ...(operation.scope === 'public' ? [] : ['internal_error']),
   ];
   const byStatus = new Map<number, string[]>();
@@ -2017,7 +2130,11 @@ function operationObject(operation: Operation): JsonSchema {
     security:
       operation.scope === 'public'
         ? []
-        : [{ [operation.scope === 'admin' ? 'adminKey' : 'ingestKey']: [] }],
+        : operation.scope === 'admin'
+          ? [{ adminKey: [] }, { sessionCookie: [] }]
+          : operation.scope === 'session'
+            ? [{ sessionCookie: [] }]
+            : [{ ingestKey: [] }],
     ...(parameters.length > 0 ? { parameters } : {}),
     ...(operation.body === undefined
       ? {}
@@ -2058,6 +2175,7 @@ export function buildOpenApi(): JsonSchema {
       { name: 'Usage' },
       { name: 'Catalog' },
       { name: 'Webhooks' },
+      { name: 'Dashboard' },
       { name: 'Health' },
     ],
     paths,
@@ -2072,6 +2190,13 @@ export function buildOpenApi(): JsonSchema {
           type: 'http',
           scheme: 'bearer',
           description: 'An `ml_ingest_…` key: POST /v1/events* only.',
+        },
+        sessionCookie: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'ml_session',
+          description:
+            'The dashboard session (POST /v1/auth/login). Writes also send its CSRF token as `X-CSRF-Token`.',
         },
       },
       schemas: Object.fromEntries(

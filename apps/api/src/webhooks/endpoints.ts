@@ -37,8 +37,8 @@ import type { EndpointRecord, Tx } from '@meterline/db';
 import { endpointUrlProblem, generateSecret, secretContext } from '@meterline/webhooks';
 
 import { parseBody, readEmptyBody, readJsonBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
 import type { StoredBodyCodec } from '../http/write.ts';
@@ -65,7 +65,7 @@ function notFound(id: string): ApiProblem {
 }
 
 @Controller('v1/webhook-endpoints')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class WebhookEndpointsController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -115,10 +115,10 @@ export class WebhookEndpointsController {
     before: EndpointRecord | null,
     after: EndpointRecord | null,
   ) {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     return recordAudit(tx, tenantId, {
-      actorType: 'api_key',
-      actorId: keyId,
+      actorType,
+      actorId,
       action,
       targetType: 'webhook_endpoint',
       targetId,
@@ -130,7 +130,7 @@ export class WebhookEndpointsController {
 
   @Post()
   async create(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createWebhookEndpointSchema, body.value);
     await this.checkUrl(input.url);
@@ -152,7 +152,7 @@ export class WebhookEndpointsController {
 
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const endpoints = await this.wired.db.withTenantTx(tenantId, (tx) =>
       listEndpoints(tx, tenantId),
     );
@@ -168,7 +168,7 @@ export class WebhookEndpointsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const change = parseBody(updateWebhookEndpointSchema, body.value);
     if (change.url !== undefined) await this.checkUrl(change.url);
@@ -187,7 +187,7 @@ export class WebhookEndpointsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const response = await this.wired.db.withTenantTx(tenantId, async (tx) => {
       const before = await this.locked(tx, tenantId, id);
       await deleteEndpoint(tx, tenantId, before.id);
@@ -207,7 +207,7 @@ export class WebhookEndpointsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readEmptyBody(req);
     const response = await runWrite(
       this.wired.db,
@@ -248,7 +248,7 @@ export class WebhookEndpointsController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readEmptyBody(req);
     const response = await runWrite(this.wired.db, req, tenantId, body, async (tx) => {
       const endpoint = await this.locked(tx, tenantId, id);

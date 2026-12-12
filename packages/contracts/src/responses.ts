@@ -437,6 +437,24 @@ export const upcomingInvoiceResponse = z.object({
   lines: z.array(invoiceLineResponse.omit({ id: true })),
 });
 
+/** ADR-024: who is signed in, for the dashboard; the CSRF token goes with every write. */
+export const sessionResponse = z.object({
+  user: z.object({ id: uuid, email: z.string() }),
+  tenant: z.object({
+    id: uuid,
+    name: z.string(),
+    invoice_prefix: z.string(),
+    grace_hours: z.int(),
+    created_at: iso,
+  }),
+  csrf_token: z.string(),
+  expires_at: iso,
+  /** Stripe runs in test mode in v1 (NFR-SEC-04); the dashboard shows it on every screen. */
+  test_mode: z.boolean(),
+});
+
+export const loggedOutResponse = z.object({ status: z.literal('logged_out') });
+
 export const stripeWebhookResponse = z.object({ received: z.literal(true) });
 
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });

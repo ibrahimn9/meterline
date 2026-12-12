@@ -15,8 +15,8 @@ import {
 import type { BillingPlan, CustomerSummary, SubscriptionRecord } from '@meterline/db';
 import type { Period } from '@meterline/domain';
 
-import { keyOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { stringifyExact } from '../http/json.ts';
 import { euros } from '../http/money.ts';
 import { ApiProblem } from '../http/problem.ts';
@@ -35,7 +35,7 @@ function customerNotFound(segment: string): ApiProblem {
 }
 
 @Controller('v1/customers/:customer')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class PeriodUsageController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -76,7 +76,7 @@ export class PeriodUsageController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
     const periodText = query.get('period') ?? 'current';
     const requested =
@@ -141,7 +141,7 @@ export class PeriodUsageController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const { customer, subscription: sub } = await this.live(tenantId, segment);
     const cached = await this.wired.estimateCache
       .get(tenantId, customer.id)

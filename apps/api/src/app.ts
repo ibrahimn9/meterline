@@ -10,6 +10,7 @@ import { NodeAdapter } from '@nestjs/platform-node';
 import { transactionIdSchema } from '@meterline/contracts';
 import type { Logger } from '@meterline/observability';
 
+import { AuthController } from './auth/auth.ts';
 import { renderLookup } from './events/event-lookup.ts';
 import { MetricsController } from './catalog/metrics.ts';
 import { PlansController } from './catalog/plans.ts';
@@ -22,8 +23,8 @@ import { UsageController } from './usage/usage.ts';
 import { PeriodUsageController } from './usage/period-usage-controller.ts';
 import { WebhookDeliveriesController } from './webhooks/deliveries.ts';
 import { WebhookEndpointsController } from './webhooks/endpoints.ts';
-import { keyOf } from './http/context.ts';
-import { AdminKeyGuard, WIRED } from './http/guard.ts';
+import { principalOf } from './http/context.ts';
+import { AdminGuard, WIRED } from './http/guard.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
 import type { WiredApi } from './wire.ts';
 
@@ -31,7 +32,7 @@ import type { WiredApi } from './wire.ts';
 // emitDecoratorMetadata (which the test transform does not produce).
 
 @Controller('v1/events')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 class EventsController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -51,7 +52,7 @@ class EventsController {
         'transaction_id must be 1 to 128 printable ASCII characters',
       );
     }
-    const result = await this.wired.events.lookup(keyOf(req).tenantId, transactionId);
+    const result = await this.wired.events.lookup(principalOf(req).tenantId, transactionId);
     if (result.status === 'not_found') {
       throw new ApiProblem(
         'not_found',
@@ -120,6 +121,7 @@ export const API_CONTROLLERS = [
   WebhookEndpointsController,
   WebhookDeliveriesController,
   StripeWebhookController,
+  AuthController,
   HealthController,
 ];
 

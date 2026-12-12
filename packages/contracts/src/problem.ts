@@ -52,10 +52,15 @@ export const API_ERRORS = {
   invalid_request: { status: 400, title: 'Request is malformed' },
   invalid_signature: { status: 400, title: 'Stripe-Signature does not verify' },
   unauthorized: { status: 401, title: 'Missing, invalid or revoked API key' },
+  invalid_credentials: { status: 401, title: 'Email or password is wrong' },
   insufficient_scope: { status: 403, title: 'API key cannot use the management API' },
+  csrf_failed: { status: 403, title: 'X-CSRF-Token is missing or does not match the session' },
+  session_required: { status: 403, title: 'Only a dashboard session can do this' },
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
   already_exists: { status: 409, title: 'A resource with this code already exists' },
+  email_taken: { status: 409, title: 'An account with this email already exists' },
+  invoice_prefix_taken: { status: 409, title: 'Another tenant uses this invoice prefix' },
   customer_not_archivable: {
     status: 409,
     title: 'Customer has a live subscription or an unpaid invoice',
@@ -88,6 +93,7 @@ export const API_ERRORS = {
     title: 'Credit notes would exceed the invoice total',
   },
   rate_limited: { status: 429, title: 'Rate limit exceeded' },
+  login_locked: { status: 429, title: 'Too many failed sign-ins; try again later' },
   internal_error: { status: 500, title: 'Internal error' },
   service_unavailable: { status: 503, title: 'Service temporarily unavailable' },
 } as const;

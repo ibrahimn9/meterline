@@ -33,7 +33,6 @@ export const envFields = {
   APP_MASTER_KEY: z.base64().refine((value) => Buffer.from(value, 'base64').length === 32, {
     error: 'must be 32 random bytes, base64-encoded',
   }),
-  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
   SMOKESCREEN_URL: httpUrl,
   PUBLIC_API_URL: httpUrl,
   PUBLIC_APP_URL: httpUrl,

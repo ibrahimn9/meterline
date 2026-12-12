@@ -1,17 +1,28 @@
 /**
- * Per-request state of the management API: the request id (NFR-DX-03), the authenticated key and
- * one access-log line per request. The line carries method, path, status, duration and tenant;
+ * Per-request state of the management API: the request id (NFR-DX-03), who is calling (an admin
+ * key or a dashboard user, ADR-024) and one access-log line per request. The line carries method, path, status, duration and tenant;
  * never bodies, query values or headers (CLAUDE.md §6).
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Logger } from '@meterline/observability';
-import type { AuthenticatedKey } from '@meterline/redis';
+
+import type { SessionPrincipal } from '../auth/sessions.ts';
+
+/** Who the guard let through; audits record the actor (FR-AUD-01). */
+export interface Principal {
+  tenantId: string;
+  actorType: 'api_key' | 'user';
+  /** The key id or the admin user id. */
+  actorId: string;
+  /** Set for dashboard sessions only. */
+  session: SessionPrincipal | null;
+}
 
 interface RequestContext {
   requestId: string;
-  key: AuthenticatedKey | null;
+  principal: Principal | null;
 }
 
 const contexts = new WeakMap<IncomingMessage, RequestContext>();
@@ -26,7 +37,7 @@ export function contextOf(
   if (existing) return existing;
   const context: RequestContext = {
     requestId: `req_${randomUUID().replaceAll('-', '')}`,
-    key: null,
+    principal: null,
   };
   contexts.set(req, context);
   res.setHeader('X-Request-Id', context.requestId);
@@ -38,8 +49,9 @@ export function contextOf(
         method: req.method,
         path: (req.url ?? '').split('?')[0],
         status: res.statusCode,
-        tenantId: context.key?.tenantId,
-        keyId: context.key?.keyId,
+        tenantId: context.principal?.tenantId,
+        actorType: context.principal?.actorType,
+        actorId: context.principal?.actorId,
         durationMs: Math.round((performance.now() - started) * 10) / 10,
       },
       'api request',
@@ -48,11 +60,11 @@ export function contextOf(
   return context;
 }
 
-/** The key the guard authenticated; only called from handlers behind the guard. */
-export function keyOf(req: IncomingMessage): AuthenticatedKey {
-  const key = contexts.get(req)?.key;
-  if (!key) throw new Error('handler reached without an authenticated key');
-  return key;
+/** Who the guard authenticated; only called from handlers behind a guard. */
+export function principalOf(req: IncomingMessage): Principal {
+  const principal = contexts.get(req)?.principal;
+  if (!principal) throw new Error('handler reached without an authenticated principal');
+  return principal;
 }
 
 /** The request id the guard assigned (X-Request-Id), for audit entries. */

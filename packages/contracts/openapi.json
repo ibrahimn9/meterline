@@ -24,6 +24,9 @@
       "name": "Webhooks"
     },
     {
+      "name": "Dashboard"
+    },
+    {
       "name": "Health"
     }
   ],
@@ -429,6 +432,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -519,7 +525,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -532,6 +538,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -621,6 +636,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -758,7 +776,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -771,6 +789,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -860,6 +887,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -1010,7 +1040,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1023,6 +1053,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -1112,6 +1151,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -1328,7 +1370,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1341,6 +1383,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -1469,6 +1520,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -1588,7 +1642,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1601,6 +1655,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -1668,6 +1731,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -1773,7 +1839,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1786,6 +1852,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -1875,6 +1950,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -2084,7 +2162,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2097,6 +2175,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -2227,6 +2314,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -2418,7 +2508,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2431,6 +2521,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -2520,6 +2619,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -2967,7 +3069,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2980,6 +3082,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -3126,6 +3237,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -3283,7 +3397,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3296,6 +3410,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -3363,6 +3486,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -3506,7 +3632,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3519,6 +3645,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -3608,6 +3743,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -4045,7 +4183,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4058,6 +4196,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -4207,6 +4354,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -4612,7 +4762,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4625,6 +4775,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -4735,6 +4894,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -4943,7 +5105,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4956,6 +5118,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -5064,6 +5235,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -5186,7 +5360,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5199,6 +5373,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -5267,6 +5450,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -5331,7 +5517,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5344,6 +5530,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -5431,6 +5626,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -5600,7 +5798,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5613,6 +5811,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -5744,6 +5951,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -5839,7 +6049,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5852,6 +6062,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -5983,6 +6202,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -6073,7 +6295,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6086,6 +6308,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -6196,6 +6427,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -6292,7 +6526,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6305,6 +6539,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -6445,6 +6688,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -6751,7 +6997,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6764,6 +7010,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -6874,6 +7129,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -7280,7 +7538,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7293,6 +7551,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -7403,6 +7670,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -7528,7 +7798,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7541,6 +7811,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -7701,6 +7980,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -7770,7 +8052,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7783,6 +8065,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -7872,6 +8163,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -7993,7 +8287,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8006,6 +8300,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -8158,6 +8461,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -8258,7 +8564,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8271,6 +8577,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -8419,6 +8734,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -8928,7 +9246,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8941,6 +9259,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -9009,6 +9336,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -9551,7 +9881,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9564,6 +9894,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -9653,6 +9992,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -9886,7 +10228,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9899,6 +10241,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -9988,6 +10339,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -10194,7 +10548,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10207,6 +10561,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -10296,6 +10659,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -10771,7 +11137,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10784,6 +11150,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -10936,6 +11311,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -11090,7 +11468,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11103,6 +11481,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -11192,6 +11579,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -11667,7 +12057,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11680,6 +12070,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -11832,6 +12231,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -11990,7 +12392,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12003,6 +12405,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -12164,6 +12575,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -12331,7 +12745,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12344,6 +12758,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -12452,6 +12875,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
@@ -12557,7 +12983,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12570,6 +12996,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -12638,6 +13073,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -12802,7 +13240,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12815,6 +13253,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -12923,6 +13370,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -12993,7 +13443,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13006,6 +13456,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -13095,6 +13554,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -13182,7 +13644,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13195,6 +13657,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -13304,6 +13775,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -13386,7 +13860,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13399,6 +13873,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -13530,6 +14013,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -13837,7 +14323,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13850,6 +14336,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -13918,6 +14413,9 @@
         "security": [
           {
             "adminKey": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "parameters": [
@@ -14166,7 +14664,7 @@
             }
           },
           "403": {
-            "description": "Problem: `insufficient_scope`",
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14179,6 +14677,15 @@
                       "title": "API key cannot use the management API",
                       "status": 403,
                       "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -14242,6 +14749,859 @@
                       "title": "Idempotency-Key was already used for a different request",
                       "status": 422,
                       "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/signup": {
+      "post": {
+        "operationId": "signup",
+        "summary": "Create a tenant and its first admin, and sign in",
+        "tags": ["Dashboard"],
+        "description": "Requirements: FR-TEN-01, NFR-SEC-03.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "company_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 256
+                  },
+                  "invoice_prefix": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{2,8}$"
+                  }
+                },
+                "required": ["company_name", "email", "password"],
+                "additionalProperties": false
+              },
+              "example": {
+                "company_name": "Acme Robotics",
+                "email": "karim@acme.example",
+                "password": "correct horse battery staple"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Signed in: `Set-Cookie: ml_session=…; HttpOnly; Secure; SameSite=Lax`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "email"],
+                      "additionalProperties": false
+                    },
+                    "tenant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "invoice_prefix": {
+                          "type": "string"
+                        },
+                        "grace_hours": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        }
+                      },
+                      "required": ["id", "name", "invoice_prefix", "grace_hours", "created_at"],
+                      "additionalProperties": false
+                    },
+                    "csrf_token": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "test_mode": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["user", "tenant", "csrf_token", "expires_at", "test_mode"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "user": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a1",
+                    "email": "karim@acme.example"
+                  },
+                  "tenant": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a0",
+                    "name": "Acme Robotics",
+                    "invoice_prefix": "ACME",
+                    "grace_hours": 24,
+                    "created_at": "2026-12-12T14:03:00.000Z"
+                  },
+                  "csrf_token": "Jq4dXo9b0m3l1tq0QWm7sT5vN8yK2pRz",
+                  "expires_at": "2026-12-12T14:33:00.000Z",
+                  "test_mode": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem: `email_taken`, `invoice_prefix_taken`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "email_taken": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/email_taken",
+                      "title": "An account with this email already exists",
+                      "status": 409,
+                      "code": "email_taken",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "invoice_prefix_taken": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invoice_prefix_taken",
+                      "title": "Another tenant uses this invoice prefix",
+                      "status": 409,
+                      "code": "invoice_prefix_taken",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Sign in to the dashboard",
+        "tags": ["Dashboard"],
+        "description": "Requirements: FR-TEN-02, NFR-SEC-08.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                },
+                "required": ["email", "password"],
+                "additionalProperties": false
+              },
+              "example": {
+                "email": "karim@acme.example",
+                "password": "correct horse battery staple"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in. The session ends after 30 minutes without requests, and after 12 hours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "email"],
+                      "additionalProperties": false
+                    },
+                    "tenant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "invoice_prefix": {
+                          "type": "string"
+                        },
+                        "grace_hours": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        }
+                      },
+                      "required": ["id", "name", "invoice_prefix", "grace_hours", "created_at"],
+                      "additionalProperties": false
+                    },
+                    "csrf_token": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "test_mode": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["user", "tenant", "csrf_token", "expires_at", "test_mode"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "user": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a1",
+                    "email": "karim@acme.example"
+                  },
+                  "tenant": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a0",
+                    "name": "Acme Robotics",
+                    "invoice_prefix": "ACME",
+                    "grace_hours": 24,
+                    "created_at": "2026-12-12T14:03:00.000Z"
+                  },
+                  "csrf_token": "Jq4dXo9b0m3l1tq0QWm7sT5vN8yK2pRz",
+                  "expires_at": "2026-12-12T14:33:00.000Z",
+                  "test_mode": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `invalid_credentials`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_credentials": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_credentials",
+                      "title": "Email or password is wrong",
+                      "status": 401,
+                      "code": "invalid_credentials",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `login_locked`, `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "login_locked": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/login_locked",
+                      "title": "Too many failed sign-ins; try again later",
+                      "status": 429,
+                      "code": "login_locked",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "End the dashboard session",
+        "tags": ["Dashboard"],
+        "description": "Requirements: FR-TEN-02.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session is deleted and its cookie cleared.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "logged_out"
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "status": "logged_out"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/session": {
+      "get": {
+        "operationId": "currentSession",
+        "summary": "Who is signed in, the tenant, and the CSRF token for writes",
+        "tags": ["Dashboard"],
+        "description": "Requirements: FR-TEN-02.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "email"],
+                      "additionalProperties": false
+                    },
+                    "tenant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "invoice_prefix": {
+                          "type": "string"
+                        },
+                        "grace_hours": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        }
+                      },
+                      "required": ["id", "name", "invoice_prefix", "grace_hours", "created_at"],
+                      "additionalProperties": false
+                    },
+                    "csrf_token": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "test_mode": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["user", "tenant", "csrf_token", "expires_at", "test_mode"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "user": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a1",
+                    "email": "karim@acme.example"
+                  },
+                  "tenant": {
+                    "id": "0193b2c4-0000-7000-8000-0000000000a0",
+                    "name": "Acme Robotics",
+                    "invoice_prefix": "ACME",
+                    "grace_hours": 24,
+                    "created_at": "2026-12-12T14:03:00.000Z"
+                  },
+                  "csrf_token": "Jq4dXo9b0m3l1tq0QWm7sT5vN8yK2pRz",
+                  "expires_at": "2026-12-12T14:33:00.000Z",
+                  "test_mode": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `session_required`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "session_required": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/session_required",
+                      "title": "Only a dashboard session can do this",
+                      "status": 403,
+                      "code": "session_required",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -14515,6 +15875,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "An `ml_ingest_…` key: POST /v1/events* only."
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "ml_session",
+        "description": "The dashboard session (POST /v1/auth/login). Writes also send its CSRF token as `X-CSRF-Token`."
       }
     },
     "schemas": {

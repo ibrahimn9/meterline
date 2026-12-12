@@ -25,8 +25,8 @@ import type { CustomerRecord, Tx } from '@meterline/db';
 import { stripeCustomerKey, StripeUnavailableError } from '@meterline/stripe';
 
 import { parseBody, readEmptyBody, readJsonBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
@@ -63,7 +63,7 @@ async function lockedCustomer(tx: Tx, tenantId: string, segment: string): Promis
 }
 
 @Controller('v1/customers')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class CustomersController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -86,12 +86,12 @@ export class CustomersController {
     before: CustomerRecord,
     after: CustomerRecord,
   ) {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     // Status and erasure only: an audit entry must not keep the personal data an erase removes.
     const state = (c: CustomerRecord) => ({ status: c.status, pii_erased: c.piiErasedAt !== null });
     return recordAudit(tx, tenantId, {
-      actorType: 'api_key',
-      actorId: keyId,
+      actorType,
+      actorId,
       action,
       targetType: 'customer',
       targetId: after.id,
@@ -104,7 +104,7 @@ export class CustomersController {
   /** FR-CUS-01/02: 201 when created, 200 with the existing customer otherwise. */
   @Post()
   async create(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createCustomerSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
@@ -118,7 +118,7 @@ export class CustomersController {
   /** FR-CUS-03: `?q=` searches external id (prefix), name and email; `?status=`. */
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     if (page.after !== null && !UUID.test(page.after)) {
       throw new ApiProblem('invalid_request', 'cursor is not one this API returned');
@@ -151,7 +151,7 @@ export class CustomersController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const ref = parseCustomerRef(segment);
     const customer =
       ref === null
@@ -168,7 +168,7 @@ export class CustomersController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const changes = parseBody(updateCustomerSchema, body.value);
     const customer = await this.wired.db.withTenantTx(tenantId, async (tx) => {
@@ -192,7 +192,7 @@ export class CustomersController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const bytes = await readEmptyBody(req);
     const changed: string[] = [];
     const response = await runWrite(this.wired.db, req, tenantId, bytes, async (tx) => {
@@ -225,7 +225,7 @@ export class CustomersController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const bytes = await readEmptyBody(req);
     const changed: string[] = [];
     const response = await runWrite(this.wired.db, req, tenantId, bytes, async (tx) => {
@@ -254,7 +254,7 @@ export class CustomersController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     await readEmptyBody(req);
     const ref = parseCustomerRef(segment);
     const customer =

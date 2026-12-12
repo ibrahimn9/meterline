@@ -27,6 +27,8 @@ afterAll(async () => {
 
 const EXTRA_POLICIES = new Map([
   ['api_keys', 'api_key_resolver to meterline_resolver'],
+  ['admin_users', 'login_resolver to meterline_resolver'],
+  ['sessions', 'session_resolver to meterline_resolver'],
   ['tenants', 'meterline_jobs to meterline_jobs'],
   ['subscriptions', 'meterline_jobs to meterline_jobs'],
   ['invoices', 'meterline_jobs to meterline_jobs'],
@@ -63,8 +65,9 @@ describe('row-level security catalog (ADR-009)', () => {
         table: row.table,
         enabled: true,
         forced: true,
-        // The only extra policies belong to the NOLOGIN function owners: api_keys readable by the
-        // resolver (ADR-015), and the tables the cron functions scan (ADR-020, migration 0014).
+        // The only extra policies belong to the NOLOGIN function owners: api_keys, admin_users and
+        // sessions readable by the resolver (ADR-015, ADR-024), and the tables the cron functions
+        // scan (ADR-020, migration 0014).
         policies: EXTRA_POLICIES.has(row.table)
           ? [EXTRA_POLICIES.get(row.table), 'tenant_isolation to public']
           : ['tenant_isolation to public'],

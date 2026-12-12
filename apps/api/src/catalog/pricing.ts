@@ -11,7 +11,7 @@ import { Decimal, fromMinorUnits, price, roundToCents } from '@meterline/domain'
 import type { BreakdownRow, Cents, ChargeConfig, PricedLine } from '@meterline/domain';
 
 import { parseBody, readJsonBody } from '../http/body.ts';
-import { AdminKeyGuard } from '../http/guard.ts';
+import { AdminGuard } from '../http/guard.ts';
 import { stringifyExact } from '../http/json.ts';
 import { sendJson } from '../http/write.ts';
 import { checkCharges } from './plans.ts';
@@ -57,7 +57,7 @@ export function curveQuantities(max: Decimal, points: number): Decimal[] {
 }
 
 @Controller('v1/pricing')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class PricingController {
   @Post('preview')
   async preview(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {

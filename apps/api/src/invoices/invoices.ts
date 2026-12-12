@@ -42,8 +42,8 @@ import { decimal, toDecimalString } from '@meterline/domain';
 
 import { isoFromClickHouse } from '../events/event-lookup.ts';
 import { parseBody, readJsonBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { stringifyExact } from '../http/json.ts';
 import { euros } from '../http/money.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
@@ -204,7 +204,7 @@ export function invoiceNotFound(id: string): ApiProblem {
 }
 
 @Controller('v1/invoices')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class InvoicesController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -214,7 +214,7 @@ export class InvoicesController {
   /** `?status=&customer=&from=&to=`: from/to bound the period start, half-open. */
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     if (page.after !== null && !UUID.test(page.after)) {
       throw new ApiProblem('invalid_request', 'cursor is not one this API returned');
@@ -266,7 +266,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
     const expand = (query.get('expand') ?? '').split(',').filter((part) => part !== '');
     const unknown = expand.find((part) => !EXPANSIONS.has(part));
@@ -306,10 +306,10 @@ export class InvoicesController {
     before: unknown,
     after: unknown,
   ) {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     return recordAudit(tx, tenantId, {
-      actorType: 'api_key',
-      actorId: keyId,
+      actorType,
+      actorId,
       action,
       targetType: target.type,
       targetId: target.id,
@@ -329,7 +329,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const { reason } = parseBody(voidInvoiceSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
@@ -367,7 +367,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const { note } = parseBody(markInvoicePaidSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
@@ -409,7 +409,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createCreditNoteSchema, body.value);
     const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
@@ -478,7 +478,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const attempts = UUID.test(id)
       ? await this.wired.db.withTenantTx(tenantId, async (tx) => {
           const invoice = await getInvoice(tx, tenantId, id);
@@ -498,7 +498,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const report = UUID.test(id) ? await verifyInvoice(this.wired, tenantId, id) : null;
     if (report === null) throw invoiceNotFound(id);
     const checkedAt = new Date(this.wired.clock.nowMs());
@@ -516,7 +516,7 @@ export class InvoicesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     const after = eventCursor(page.after);
     const found =

@@ -17,8 +17,8 @@ import type { DailyUsage, MetricDefinition, UsageAggregate } from '@meterline/cl
 import { findCustomer, getMetric } from '@meterline/db';
 import type { CustomerRef, CustomerSummary, MetricVersionRecord } from '@meterline/db';
 
-import { keyOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { sendJson } from '../http/write.ts';
 import type { WiredApi } from '../wire.ts';
@@ -159,7 +159,7 @@ function renderHead(resolved: Resolved) {
 }
 
 @Controller('v1/customers/:customer/usage')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class UsageController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -228,7 +228,7 @@ export class UsageController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
     const resolved = await this.resolve(tenantId, segment, query);
     const rows = await queryDaily(this.wired.clickhouse, this.scope(tenantId, resolved));
@@ -245,7 +245,7 @@ export class UsageController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
     const groupBy = required(query, 'group_by');
     if (!propertyNameSchema.safeParse(groupBy).success) {

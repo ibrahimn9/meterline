@@ -27,8 +27,8 @@ import {
 import type { ChargeConfig, PricingModel, StoredChargeConfig } from '@meterline/domain';
 
 import { parseBody, pointer, readJsonBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
@@ -204,7 +204,7 @@ function planOf(result: PlanWriteResult, code: string): PlanRecord {
 }
 
 @Controller('v1/plans')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class PlansController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -216,11 +216,11 @@ export class PlansController {
     tx: Tx,
     entry: { action: string; plan: PlanRecord; before: unknown },
   ) {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     const current = entry.plan.versions.at(-1);
     return recordAudit(tx, tenantId, {
-      actorType: 'api_key',
-      actorId: keyId,
+      actorType,
+      actorId,
       action: entry.action,
       targetType: 'plan',
       targetId: entry.plan.id,
@@ -233,7 +233,7 @@ export class PlansController {
   /** FR-PLN-01..05. */
   @Post()
   async create(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const body = await readJsonBody(req);
     const input = parseBody(createPlanSchema, body.value);
     const charges = chargeInputs(input.charges);
@@ -247,7 +247,7 @@ export class PlansController {
 
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     const { plans, hasMore } = await this.wired.db.withTenantTx(tenantId, (tx) =>
       listPlans(tx, tenantId, page),
@@ -268,7 +268,7 @@ export class PlansController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const plan = await this.wired.db.withTenantTx(tenantId, (tx) =>
       getPlan(tx, tenantId, codeOf(code)),
     );
@@ -283,7 +283,7 @@ export class PlansController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const planCode = codeOf(code);
     const body = await readJsonBody(req);
     const input = parseBody(planVersionSchema, body.value);

@@ -16,8 +16,8 @@ import {
 import type { DeliveryRecord, DeliveryStatus } from '@meterline/db';
 
 import { readEmptyBody } from '../http/body.ts';
-import { keyOf, requestIdOf } from '../http/context.ts';
-import { AdminKeyGuard, WIRED } from '../http/guard.ts';
+import { principalOf, requestIdOf } from '../http/context.ts';
+import { AdminGuard, WIRED } from '../http/guard.ts';
 import { encodeCursor, pageOf } from '../http/page.ts';
 import { ApiProblem } from '../http/problem.ts';
 import { runWrite, sendJson } from '../http/write.ts';
@@ -61,7 +61,7 @@ function notFound(id: string): ApiProblem {
 }
 
 @Controller('v1/webhook-deliveries')
-@UseGuards(AdminKeyGuard)
+@UseGuards(AdminGuard)
 export class WebhookDeliveriesController {
   private readonly wired: WiredApi;
   constructor(@Inject(WIRED) wired: WiredApi) {
@@ -71,7 +71,7 @@ export class WebhookDeliveriesController {
   /** `?status=dead_lettered` is the dead-letter list (FR-WHK-05). */
   @Get()
   async list(@Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
-    const { tenantId } = keyOf(req);
+    const { tenantId } = principalOf(req);
     const page = pageOf(req);
     if (page.after !== null && !UUID.test(page.after)) {
       throw new ApiProblem('invalid_request', 'cursor is not one this API returned');
@@ -109,7 +109,7 @@ export class WebhookDeliveriesController {
     @Req() req: IncomingMessage,
     @Res() res: ServerResponse,
   ): Promise<void> {
-    const { tenantId, keyId } = keyOf(req);
+    const { tenantId, actorType, actorId } = principalOf(req);
     const body = await readEmptyBody(req);
     const response = await runWrite(this.wired.db, req, tenantId, body, async (tx) => {
       const before = UUID.test(id)
@@ -127,8 +127,8 @@ export class WebhookDeliveriesController {
       await setDeliveryState(tx, tenantId, before.id, { status: 'pending', nextAttemptAt: now });
       await enqueueDelivery(tx, tenantId, before.id, now);
       await recordAudit(tx, tenantId, {
-        actorType: 'api_key',
-        actorId: keyId,
+        actorType,
+        actorId,
         action: 'webhook_delivery.redelivered',
         targetType: 'webhook_delivery',
         targetId: before.id,

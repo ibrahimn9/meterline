@@ -65,7 +65,7 @@ describe('loadEnv', () => {
       'DATABASE_URL',
       'REDIS_URL',
       'APP_MASTER_KEY',
-      'SESSION_SECRET',
+      'STRIPE_WEBHOOK_SECRET',
       'INGEST_MAX_BATCH',
       'LOG_LEVEL',
     );
@@ -73,7 +73,7 @@ describe('loadEnv', () => {
       DATABASE_URL: 'mysql://user:topsecret@db/x',
       REDIS_URL: 'http://cache-secret',
       APP_MASTER_KEY: Buffer.alloc(16).toString('base64'),
-      SESSION_SECRET: 'short-secret',
+      STRIPE_WEBHOOK_SECRET: 'short-secret',
       INGEST_MAX_BATCH: '-5',
       LOG_LEVEL: 'loud',
     });
@@ -86,7 +86,7 @@ describe('loadEnv', () => {
       'DATABASE_URL',
       'REDIS_URL',
       'APP_MASTER_KEY',
-      'SESSION_SECRET',
+      'STRIPE_WEBHOOK_SECRET',
       'INGEST_MAX_BATCH',
       'LOG_LEVEL',
     ]);

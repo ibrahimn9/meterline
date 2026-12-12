@@ -36,6 +36,10 @@ export interface Db {
     objectId: string;
     payload: string;
   }): Promise<boolean>;
+  /** ADR-024: the admin with this email (any case), before any tenant is known. */
+  resolveLogin(email: string): Promise<LoginRecord | null>;
+  /** ADR-024: the session whose cookie token hashes to `id`; expired ones too. */
+  resolveSession(id: Uint8Array): Promise<SessionRecord | null>;
   /** Readiness (tech spec §5): rejects unless the app pool can run a query. Reads no data. */
   ping(): Promise<void>;
   end(): Promise<void>;
@@ -55,6 +59,22 @@ export interface ApiKeyRecord {
   scope: 'ingest' | 'admin';
   expiresAt: Date | null;
   revokedAt: Date | null;
+}
+
+/** ADR-024: what a login needs before the tenant is known. */
+export interface LoginRecord {
+  userId: string;
+  tenantId: string;
+  passwordHash: string;
+  lockedUntil: Date | null;
+}
+
+export interface SessionRecord {
+  tenantId: string;
+  userId: string;
+  csrfToken: string;
+  expiresAt: Date;
+  createdAt: Date;
 }
 
 export interface DbOptions {
@@ -191,6 +211,42 @@ export function createDb({
             scope: row.scope,
             expiresAt: row.expires_at,
             revokedAt: row.revoked_at,
+          }
+        : null;
+    },
+    async resolveLogin(email) {
+      const { rows } = await appPool.query<{
+        user_id: string;
+        tenant_id: string;
+        password_hash: string;
+        locked_until: Date | null;
+      }>('SELECT * FROM resolve_login($1)', [email]);
+      const row = rows[0];
+      return row
+        ? {
+            userId: row.user_id,
+            tenantId: row.tenant_id,
+            passwordHash: row.password_hash,
+            lockedUntil: row.locked_until,
+          }
+        : null;
+    },
+    async resolveSession(id) {
+      const { rows } = await appPool.query<{
+        tenant_id: string;
+        user_id: string;
+        csrf_token: string;
+        expires_at: Date;
+        created_at: Date;
+      }>('SELECT * FROM resolve_session($1)', [Buffer.from(id)]);
+      const row = rows[0];
+      return row
+        ? {
+            tenantId: row.tenant_id,
+            userId: row.user_id,
+            csrfToken: row.csrf_token,
+            expiresAt: row.expires_at,
+            createdAt: row.created_at,
           }
         : null;
     },
