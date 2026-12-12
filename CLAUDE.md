@@ -116,6 +116,8 @@ Keep this section up to date when scripts change. Every command below works from
 | Run the sink against the dev stack (after `pnpm build`; its own port for health) | `PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
 | Run the management API against the dev stack (after `pnpm build`) | `PORT=3002 node --env-file=infra/compose/.env apps/api/dist/main.js` |
 | Run the worker against the dev stack (after `pnpm build`; needs `DATABASE_SYSTEM_URL`) | `PORT=3003 node --env-file=infra/compose/.env apps/worker/dist/main.js` |
+| Run the dashboard dev server (Vite; proxies `/v1` to the API on 3002, `API_ORIGIN` overrides) | `pnpm --filter @meterline/dashboard dev` |
+| Build the dashboard alone (static files in `apps/dashboard/dist`; `VITE_PUBLIC_API_URL` sets the host in copyable curl commands) | `pnpm --filter @meterline/dashboard build` |
 | Regenerate the OpenAPI file after changing `packages/contracts/src/openapi.ts` (a unit test fails while it is stale) | `pnpm openapi:generate` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
