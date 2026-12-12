@@ -409,3 +409,42 @@ export const upcomingInvoiceResponse = z.object({
 });
 
 export const healthResponse = z.object({ status: z.enum(['ok', 'ready', 'unavailable']) });
+
+export const webhookEndpointResponse = z.object({
+  id: uuid,
+  object: z.literal('webhook_endpoint'),
+  url: z.url(),
+  event_types: z.array(z.string()),
+  status: z.enum(['enabled', 'disabled']),
+  disabled_reason: z.string().nullable(),
+  created_at: iso,
+});
+
+/** The secret is shown once, on creation (FR-WHK-03, ADR-008). */
+export const createdWebhookEndpointResponse = webhookEndpointResponse.extend({
+  secret: z.string().regex(/^whsec_[A-Za-z0-9+/]{43}=$/),
+});
+
+export const webhookEndpointListResponse = z.object({
+  data: z.array(webhookEndpointResponse),
+  next_cursor: z.null(),
+});
+
+export const deletedResponse = z.object({
+  id: uuid,
+  object: z.string(),
+  deleted: z.literal(true),
+});
+
+export const rotatedSecretResponse = z.object({
+  id: uuid,
+  object: z.literal('webhook_endpoint'),
+  secret: z.string().regex(/^whsec_[A-Za-z0-9+/]{43}=$/),
+  previous_secret_expires_at: iso,
+});
+
+export const webhookTestResponse = z.object({
+  message_id: uuid,
+  type: z.literal('ping'),
+  delivery_id: uuid,
+});

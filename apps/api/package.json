@@ -17,6 +17,7 @@
     "@meterline/log": "workspace:*",
     "@meterline/observability": "workspace:*",
     "@meterline/redis": "workspace:*",
+    "@meterline/webhooks": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-node": "12.6.3",

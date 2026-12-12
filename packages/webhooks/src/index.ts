@@ -21,3 +21,5 @@ export type {
   WebhookClient,
   WebhookClientOptions,
 } from './deliver.ts';
+export { endpointUrlProblem, isBlockedAddress, systemLookup } from './egress.ts';
+export type { HostLookup } from './egress.ts';

@@ -7,6 +7,8 @@ import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { OffsetReader } from '@meterline/log';
 import type { Logger } from '@meterline/observability';
+import { createSecretBox, systemLookup } from '@meterline/webhooks';
+import type { HostLookup, SecretBox } from '@meterline/webhooks';
 import {
   createApiKeyCache,
   createCustomerCache,
@@ -35,6 +37,10 @@ export interface ApiParts {
   clock: Clock;
   /** The events topic whose sink lag decides "pending" (ADR-019); tests use their own. */
   eventsTopic?: string;
+  /** APP_MASTER_KEY: seals webhook endpoint secrets (LLD 1 §3.8). */
+  masterKey: string;
+  /** DNS for the early endpoint URL check (LLD 5 §B.5); tests answer without a network. */
+  lookupHost?: HostLookup;
 }
 
 /** LLD 6 §1: 50 req/s per tenant; a burst of one second's worth. */
@@ -51,6 +57,8 @@ export interface WiredApi {
   customerCache: CustomerCache;
   /** Upcoming-invoice estimates, 30 s per customer (LLD 4 §7). */
   estimateCache: EstimateCache;
+  secretBox: SecretBox;
+  lookupHost: HostLookup;
   /**
    * Stripe live mode. Always false in v1: the startup guard refuses any key but sk_test_ (M5),
    * so test-only endpoints such as close-period-now (FR-SUB-07) are always available.
@@ -100,6 +108,8 @@ export function wireApi(parts: ApiParts): WiredApi {
     events,
     customerCache: createCustomerCache(redis),
     estimateCache: createEstimateCache(redis),
+    secretBox: createSecretBox(parts.masterKey),
+    lookupHost: parts.lookupHost ?? systemLookup,
     liveMode: false,
     logger,
     ready: async () => {

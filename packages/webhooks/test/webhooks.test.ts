@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createSecretBox,
+  endpointUrlProblem,
   generateSecret,
+  isBlockedAddress,
   MAX_ATTEMPTS,
   nextAttemptDelayMs,
   parseRetryAfter,
@@ -130,5 +132,56 @@ describe('retry schedule (LLD 5 §B.4)', () => {
     expect(parseRetryAfter('Fri, 11 Dec 2026 00:00:00 GMT', now)).toBe(0);
     expect(parseRetryAfter('soon', now)).toBeNull();
     expect(parseRetryAfter(undefined, now)).toBeNull();
+  });
+});
+
+describe('endpoint URL check (LLD 5 §B.5)', () => {
+  it('blocks the denied ranges, IPv4-mapped included, and allows public addresses', () => {
+    for (const address of [
+      '10.1.2.3',
+      '172.20.0.1',
+      '192.168.1.1',
+      '127.0.0.1',
+      '169.254.169.254',
+      '100.64.0.1',
+      '0.0.0.0',
+      '::1',
+      'fd00::1',
+      'fe80::1',
+      '::ffff:10.0.0.1',
+      'not-an-ip',
+    ]) {
+      expect(isBlockedAddress(address), address).toBe(true);
+    }
+    for (const address of [
+      '93.184.215.14',
+      '2606:2800:21f:cb07:6820:80da:af6b:8b2c',
+      '::ffff:8.8.8.8',
+    ]) {
+      expect(isBlockedAddress(address), address).toBe(false);
+    }
+  });
+
+  it('explains why a URL cannot be registered', async () => {
+    const dns = (answers: Record<string, string[]>) => (host: string) => {
+      const found = answers[host];
+      return found === undefined ? Promise.reject(new Error('ENOTFOUND')) : Promise.resolve(found);
+    };
+    const resolve = dns({
+      'hooks.example': ['93.184.215.14'],
+      'sneaky.example': ['93.184.215.14', '10.0.0.5'],
+      'empty.example': [],
+    });
+    expect(await endpointUrlProblem('https://hooks.example/meterline', resolve)).toBeNull();
+    expect(await endpointUrlProblem('http://hooks.example/', resolve)).toBe('must use https://');
+    expect(await endpointUrlProblem('https://u:p@hooks.example/', resolve)).toBe(
+      'must not contain credentials',
+    );
+    expect(await endpointUrlProblem('nope', resolve)).toBe('must be a URL');
+    expect(await endpointUrlProblem('https://sneaky.example/', resolve)).toMatch(/private/);
+    expect(await endpointUrlProblem('https://127.0.0.1/', resolve)).toMatch(/private/);
+    expect(await endpointUrlProblem('https://[::1]/', resolve)).toMatch(/private/);
+    expect(await endpointUrlProblem('https://gone.example/', resolve)).toMatch(/does not resolve/);
+    expect(await endpointUrlProblem('https://empty.example/', resolve)).toMatch(/does not resolve/);
   });
 });

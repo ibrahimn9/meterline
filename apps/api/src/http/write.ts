@@ -27,12 +27,22 @@ function requestHash(req: IncomingMessage, body: Buffer): Buffer {
     .digest();
 }
 
+/**
+ * Turns a response body into what the idempotency table keeps, and back. Responses that show a
+ * secret once (a webhook signing secret) are kept sealed, never in clear.
+ */
+export interface StoredBodyCodec {
+  seal(body: string): string;
+  open(stored: string): string;
+}
+
 export async function runWrite(
   db: Db,
   req: IncomingMessage,
   tenantId: string,
   body: Buffer,
   work: (tx: Tx) => Promise<JsonResponse>,
+  codec?: StoredBodyCodec,
 ): Promise<JsonResponse & { replayed: boolean }> {
   const header = req.headers['idempotency-key'];
   if (header === undefined) {
@@ -48,9 +58,19 @@ export async function runWrite(
   return db.withTenantTx(tenantId, async (tx) => {
     const claim = await claimIdempotencyKey(tx, tenantId, key, requestHash(req, body));
     if (claim.kind === 'reused') throw new ApiProblem('idempotency_key_reused');
-    if (claim.kind === 'replay') return { ...claim.response, replayed: true };
+    if (claim.kind === 'replay') {
+      const stored = claim.response;
+      return {
+        ...stored,
+        body: codec === undefined ? stored.body : codec.open(stored.body),
+        replayed: true,
+      };
+    }
     const response = await work(tx);
-    await storeIdempotentResponse(tx, tenantId, key, response);
+    await storeIdempotentResponse(tx, tenantId, key, {
+      ...response,
+      body: codec === undefined ? response.body : codec.seal(response.body),
+    });
     return { ...response, replayed: false };
   });
 }

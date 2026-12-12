@@ -19,6 +19,7 @@ import { InvoicesController } from './invoices/invoices.ts';
 import { SubscriptionsController } from './subscriptions/subscriptions.ts';
 import { UsageController } from './usage/usage.ts';
 import { PeriodUsageController } from './usage/period-usage-controller.ts';
+import { WebhookEndpointsController } from './webhooks/endpoints.ts';
 import { keyOf } from './http/context.ts';
 import { AdminKeyGuard, WIRED } from './http/guard.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
@@ -114,6 +115,7 @@ export const API_CONTROLLERS = [
   UsageController,
   PeriodUsageController,
   InvoicesController,
+  WebhookEndpointsController,
   HealthController,
 ];
 

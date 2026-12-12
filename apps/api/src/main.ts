@@ -16,6 +16,7 @@ const env = loadEnv(
     'CLICKHOUSE_DB',
     'REDIS_URL',
     'REDPANDA_BROKERS',
+    'APP_MASTER_KEY',
     'PORT',
     'LOG_LEVEL',
   ),
@@ -47,7 +48,15 @@ const offsets = await connectOffsetReader({
 });
 
 const app = await createApiApp(
-  wireApi({ db, clickhouse, redis, offsets, logger, clock: { nowMs: () => Date.now() } }),
+  wireApi({
+    db,
+    clickhouse,
+    redis,
+    offsets,
+    logger,
+    clock: { nowMs: () => Date.now() },
+    masterKey: env.APP_MASTER_KEY,
+  }),
 );
 await app.listen(env.PORT);
 logger.info({ port: env.PORT }, 'api listening');

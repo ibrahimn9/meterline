@@ -77,6 +77,11 @@ export {
   usageDailyResponse,
 } from './responses.ts';
 export { billingAddressSchema, createCustomerSchema, updateCustomerSchema } from './customers.ts';
+export { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
+export type {
+  CreateWebhookEndpointRequest,
+  UpdateWebhookEndpointRequest,
+} from './webhook-endpoints.ts';
 export type { CreateCustomerRequest, UpdateCustomerRequest } from './customers.ts';
 export { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 export type { CreateSubscriptionRequest } from './subscriptions.ts';

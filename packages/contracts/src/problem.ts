@@ -66,6 +66,7 @@ export const API_ERRORS = {
   subscription_terminated: { status: 409, title: 'Subscription is terminated' },
   live_mode: { status: 409, title: 'Only available with Stripe test keys' },
   invoice_not_voidable: { status: 409, title: 'Only an unpaid finalized invoice can be voided' },
+  endpoint_disabled: { status: 409, title: 'The webhook endpoint is disabled' },
   invoice_not_payable: {
     status: 409,
     title: 'Only an unpaid finalized invoice can be marked paid',

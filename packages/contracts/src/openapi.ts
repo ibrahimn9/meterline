@@ -12,10 +12,13 @@ import { createMetricSchema, metricDefinitionSchema, propertyNameSchema } from '
 import { createPlanSchema, planVersionSchema, pricingPreviewSchema } from './plans.ts';
 import { API_ERRORS, INGEST_ERRORS } from './problem.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
+import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
+  createdWebhookEndpointResponse,
   creditNoteResponse,
+  deletedResponse,
   customerListResponse,
   customerResponse,
   customerUsageResponse,
@@ -33,10 +36,14 @@ import {
   planResponse,
   pricingPreviewResponse,
   problemResponse,
+  rotatedSecretResponse,
   subscriptionResponse,
   upcomingInvoiceResponse,
   usageBreakdownResponse,
   usageDailyResponse,
+  webhookEndpointListResponse,
+  webhookEndpointResponse,
+  webhookTestResponse,
 } from './responses.ts';
 
 type Scope = 'admin' | 'ingest' | 'public';
@@ -57,7 +64,7 @@ interface Response {
 }
 
 export interface Operation {
-  method: 'get' | 'post' | 'patch';
+  method: 'get' | 'post' | 'patch' | 'delete';
   /** OpenAPI form: /v1/plans/{code}. */
   path: string;
   operationId: string;
@@ -292,6 +299,27 @@ const INVOICE_PARAM: Parameter = {
 };
 
 const LINE_ID = '0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7c';
+
+const ENDPOINT_PARAM: Parameter = {
+  name: 'id',
+  in: 'path',
+  description: 'The webhook endpoint id.',
+  required: true,
+  schema: z.uuid(),
+  example: '0193b2d1-0000-7000-8000-00000000e001',
+};
+
+const ENDPOINT = {
+  id: '0193b2d1-0000-7000-8000-00000000e001',
+  object: 'webhook_endpoint' as const,
+  url: 'https://hooks.acme.example/meterline',
+  event_types: ['invoice.finalized', 'invoice.paid'],
+  status: 'enabled' as const,
+  disabled_reason: null,
+  created_at: T,
+};
+
+const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwAAAAAAAAAAA=';
 
 const acmeInvoice = {
   id: ID,
@@ -1478,6 +1506,142 @@ export const OPERATIONS: readonly Operation[] = [
     ],
   },
   {
+    method: 'post',
+    path: '/v1/webhook-endpoints',
+    operationId: 'createWebhookEndpoint',
+    summary: 'Register an HTTPS endpoint for chosen event types; the signing secret is shown once',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-01', 'FR-WHK-02', 'FR-WHK-03'],
+    service: 'api',
+    idempotent: true,
+    body: {
+      schema: createWebhookEndpointSchema,
+      example: { url: ENDPOINT.url, event_types: ENDPOINT.event_types },
+    },
+    responses: {
+      201: {
+        description: 'The endpoint, with its `whsec_` secret. Store it: it is not shown again.',
+        schema: createdWebhookEndpointResponse,
+        example: { ...ENDPOINT, secret: SECRET },
+      },
+    },
+    problems: ['invalid_request', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/webhook-endpoints',
+    operationId: 'listWebhookEndpoints',
+    summary: 'List the endpoints (secrets are never listed)',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-01'],
+    service: 'api',
+    responses: {
+      200: {
+        description: 'Every endpoint of the tenant, oldest first.',
+        schema: webhookEndpointListResponse,
+        example: { data: [ENDPOINT], next_cursor: null },
+      },
+    },
+    problems: [],
+  },
+  {
+    method: 'patch',
+    path: '/v1/webhook-endpoints/{id}',
+    operationId: 'updateWebhookEndpoint',
+    summary: 'Change the URL or event types, or enable / disable the endpoint',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-01'],
+    service: 'api',
+    parameters: [ENDPOINT_PARAM],
+    body: {
+      schema: updateWebhookEndpointSchema,
+      example: { event_types: ['invoice.finalized', 'invoice.paid', 'invoice.payment_failed'] },
+    },
+    responses: {
+      200: {
+        description: 'The updated endpoint.',
+        schema: webhookEndpointResponse,
+        example: {
+          ...ENDPOINT,
+          event_types: ['invoice.finalized', 'invoice.paid', 'invoice.payment_failed'],
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'payload_too_large'],
+  },
+  {
+    method: 'delete',
+    path: '/v1/webhook-endpoints/{id}',
+    operationId: 'deleteWebhookEndpoint',
+    summary: 'Delete the endpoint; its delivery log is kept and its pending deliveries stop',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['FR-WHK-01'],
+    service: 'api',
+    parameters: [ENDPOINT_PARAM],
+    responses: {
+      200: {
+        description: 'Deleted.',
+        schema: deletedResponse,
+        example: { id: ENDPOINT.id, object: 'webhook_endpoint', deleted: true },
+      },
+    },
+    problems: ['not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/webhook-endpoints/{id}/rotate-secret',
+    operationId: 'rotateWebhookSecret',
+    summary: 'New signing secret; the previous one keeps signing for 24 h',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: ['ADR-008'],
+    service: 'api',
+    idempotent: true,
+    parameters: [ENDPOINT_PARAM],
+    responses: {
+      200: {
+        description:
+          'The new secret, shown once. Until the expiry both secrets sign every delivery.',
+        schema: rotatedSecretResponse,
+        example: {
+          id: ENDPOINT.id,
+          object: 'webhook_endpoint',
+          secret: SECRET,
+          previous_secret_expires_at: '2026-12-13T14:03:00.000Z',
+        },
+      },
+    },
+    problems: ['not_found', 'idempotency_key_reused'],
+  },
+  {
+    method: 'post',
+    path: '/v1/webhook-endpoints/{id}/test',
+    operationId: 'testWebhookEndpoint',
+    summary: 'Send a signed `ping` message to the endpoint',
+    tag: 'Webhooks',
+    scope: 'admin',
+    requirements: [],
+    service: 'api',
+    idempotent: true,
+    parameters: [ENDPOINT_PARAM],
+    responses: {
+      200: {
+        description: 'The ping is queued; follow it in the delivery log.',
+        schema: webhookTestResponse,
+        example: {
+          message_id: '0193b2d1-0000-7000-8000-00000000c001',
+          type: 'ping',
+          delivery_id: '0193b2d1-0000-7000-8000-00000000d001',
+        },
+      },
+    },
+    problems: ['not_found', 'endpoint_disabled', 'idempotency_key_reused'],
+  },
+  {
     method: 'get',
     path: '/health/live',
     operationId: 'live',
@@ -1671,7 +1835,13 @@ export function buildOpenApi(): JsonSchema {
         'Usage-based billing: ingest usage events, meter them, price them against plans. Prices and quantities are decimal strings; amounts are integer cents plus a formatted string (LLD 6 §1). Errors are RFC 9457 Problem Details.',
     },
     servers: [{ url: 'https://api.meterline.ibrahimhamdani.dev' }],
-    tags: [{ name: 'Ingestion' }, { name: 'Usage' }, { name: 'Catalog' }, { name: 'Health' }],
+    tags: [
+      { name: 'Ingestion' },
+      { name: 'Usage' },
+      { name: 'Catalog' },
+      { name: 'Webhooks' },
+      { name: 'Health' },
+    ],
     paths,
     components: {
       securitySchemes: {

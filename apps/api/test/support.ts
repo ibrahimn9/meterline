@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import { createTestClickHouse } from '@meterline/clickhouse/testing';
 import type { TestClickHouse } from '@meterline/clickhouse/testing';
@@ -8,6 +8,8 @@ import { connectOffsetReader, connectProducer } from '@meterline/log';
 import type { LogProducer, OffsetReader } from '@meterline/log';
 import { brokers, createTopic, silentLogger } from '@meterline/log/testing';
 import { connectRedis } from '@meterline/redis';
+import { createSecretBox } from '@meterline/webhooks';
+import type { SecretBox } from '@meterline/webhooks';
 import type { Redis } from '@meterline/redis';
 import type { INestApplication } from '@nestjs/common';
 import type { NodeAdapter } from '@nestjs/platform-node';
@@ -27,6 +29,19 @@ declare module 'vitest' {
   }
 }
 
+/** APP_MASTER_KEY of the test api; {@link ApiHarness.secretBox} opens what it sealed. */
+const MASTER_KEY = randomBytes(32).toString('base64');
+
+/**
+ * DNS without a network for the endpoint URL check (LLD 5 §B.5): `*.internal.example` resolves
+ * to a private address, other `.example` hosts to a public one, anything else does not resolve.
+ */
+function testLookup(host: string): Promise<string[]> {
+  if (host.endsWith('.internal.example')) return Promise.resolve(['10.0.0.7']);
+  if (host.endsWith('.example')) return Promise.resolve(['93.184.215.14']);
+  return Promise.reject(new Error(`ENOTFOUND ${host}`));
+}
+
 export interface Tenant extends SeededTenant {
   /** An admin key of this tenant (LLD 6 §1). */
   adminKey: string;
@@ -43,8 +58,10 @@ export interface ApiHarness {
   /** A seeded tenant with an admin key; `prefix` must be unique per harness. */
   tenant(prefix: string): Promise<Tenant>;
   addKey(tenantId: string, scope: 'admin' | 'ingest', token: string): Promise<void>;
+  /** Opens webhook secrets the api sealed. */
+  secretBox: SecretBox;
   request(
-    method: 'GET' | 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
     options?: { token?: string; body?: unknown; headers?: Record<string, string> },
   ): Promise<InjectedResponse>;
@@ -124,6 +141,8 @@ export async function startApi(): Promise<ApiHarness> {
         logger: silentLogger,
         clock: { nowMs: () => Date.now() },
         eventsTopic: topic,
+        masterKey: MASTER_KEY,
+        lookupHost: testLookup,
       }),
     );
     cleanups.push(() => app.close());
@@ -144,6 +163,7 @@ export async function startApi(): Promise<ApiHarness> {
       app,
       topic,
       addKey,
+      secretBox: createSecretBox(MASTER_KEY),
       async tenant(prefix) {
         const seeded = await seedTenant(t.admin, prefix);
         // Unique per run: the key cache in the shared Redis outlives the test database.
