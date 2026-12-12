@@ -350,6 +350,27 @@ export const invoiceVerificationResponse = z.object({
   ),
 });
 
+/** LLD 5 §A.2, FR-PAY-05: every attempt to collect an invoice, Stripe or manual. */
+export const paymentAttemptResponse = z.object({
+  id: uuid,
+  object: z.literal('payment_attempt'),
+  invoice_id: uuid,
+  attempt: z.int().min(1),
+  status: z.enum(['pending', 'requires_action', 'succeeded', 'failed']),
+  failure_code: z.string().nullable(),
+  stripe_payment_intent_id: z.string().nullable(),
+  manual: z.boolean(),
+  note: z.string().nullable(),
+  created_at: iso,
+  updated_at: iso,
+});
+
+/** At most a handful per invoice: one page, in attempt order. */
+export const paymentAttemptListResponse = z.object({
+  data: z.array(paymentAttemptResponse),
+  next_cursor: z.null(),
+});
+
 export const lineEventsResponse = z.object({
   line_id: uuid,
   metric: z.object({

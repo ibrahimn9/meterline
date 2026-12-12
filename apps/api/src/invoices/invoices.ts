@@ -23,7 +23,9 @@ import {
   listInvoices,
   loadBillingPlan,
   markInvoicePaid,
+  paymentAttempts,
   recordAudit,
+  recordManualPayment,
   tenantBillingSettings,
   voidInvoice,
 } from '@meterline/db';
@@ -32,6 +34,7 @@ import type {
   InvoiceLineRecord,
   InvoiceRecord,
   InvoiceStatus,
+  PaymentAttempt,
   Tx,
 } from '@meterline/db';
 import { queryLineEvents } from '@meterline/clickhouse';
@@ -178,6 +181,22 @@ function eventCursor(after: string | null): { timestampMs: number; transactionId
   if (match === null)
     throw new ApiProblem('invalid_request', 'cursor is not one this API returned');
   return { timestampMs: Number(match[1]), transactionId: match[2] ?? '' };
+}
+
+function renderPaymentAttempt(attempt: PaymentAttempt) {
+  return {
+    id: attempt.id,
+    object: 'payment_attempt',
+    invoice_id: attempt.invoiceId,
+    attempt: attempt.attemptNo,
+    status: attempt.status,
+    failure_code: attempt.failureCode,
+    stripe_payment_intent_id: attempt.stripePaymentIntentId,
+    manual: attempt.manual,
+    note: attempt.note,
+    created_at: attempt.createdAt.toISOString(),
+    updated_at: attempt.updatedAt.toISOString(),
+  };
 }
 
 export function invoiceNotFound(id: string): ApiProblem {
@@ -361,6 +380,7 @@ export class InvoicesController {
       }
       const at = new Date(this.wired.clock.nowMs());
       await markInvoicePaid(tx, tenantId, before.id, at);
+      await recordManualPayment(tx, tenantId, before.id, note);
       await cancelJob(tx, `charge:${before.id}`);
       const event = invoiceEvent('invoice.paid', at, eventSource(before, 'paid'));
       await emitEvent(tx, tenantId, event);
@@ -451,6 +471,27 @@ export class InvoicesController {
   }
 
   /** FR-INV-11, LLD 4 §8: the invoice recomputed from the plan and the raw events. */
+  /** LLD 5 §A.2, FR-PAY-05: attempts in order, Stripe and manual. */
+  @Get(':id/payments')
+  async payments(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = keyOf(req);
+    const attempts = UUID.test(id)
+      ? await this.wired.db.withTenantTx(tenantId, async (tx) => {
+          const invoice = await getInvoice(tx, tenantId, id);
+          return invoice === null ? null : paymentAttempts(tx, tenantId, invoice.id);
+        })
+      : null;
+    if (attempts === null) throw invoiceNotFound(id);
+    sendJson(res, {
+      status: 200,
+      body: JSON.stringify({ data: attempts.map(renderPaymentAttempt), next_cursor: null }),
+    });
+  }
+
   @Get(':id/verification')
   async verification(
     @Param('id') id: string,

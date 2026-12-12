@@ -152,6 +152,44 @@ describe('POST /v1/invoices/{id}/mark-paid (FR-PAY-05)', () => {
     expect(await messageTypes(id)).toEqual(['invoice.paid']);
   });
 
+  it('records the manual payment after the Stripe attempts, listed by GET payments', async () => {
+    const id = await finalized('payment_failed');
+    await api.t.admin.query(
+      `INSERT INTO payment_attempts (tenant_id, invoice_id, attempt_no, status, failure_code,
+                                     stripe_payment_intent_id)
+       VALUES ($1, $2, 1, 'failed', 'card_declined', 'pi_test_declined')`,
+      [a.tenantId, id],
+    );
+    expect(
+      (await post(`/v1/invoices/${id}/mark-paid`, { note: 'Bank transfer 2026-12-14' })).statusCode,
+    ).toBe(200);
+    const res = await api.request('GET', `/v1/invoices/${id}/payments`, { token: a.adminKey });
+    expect(res.statusCode).toBe(200);
+    const body = res.json<{ data: Record<string, unknown>[]; next_cursor: null }>();
+    expect(body.next_cursor).toBeNull();
+    expect(body.data.map((p) => [p.attempt, p.status, p.failure_code, p.manual, p.note])).toEqual([
+      [1, 'failed', 'card_declined', false, null],
+      [2, 'succeeded', null, true, 'Bank transfer 2026-12-14'],
+    ]);
+    expect(body.data[0]).toMatchObject({
+      object: 'payment_attempt',
+      invoice_id: id,
+      stripe_payment_intent_id: 'pi_test_declined',
+    });
+  });
+
+  it('lists no payments for a new invoice and 404s for an unknown one', async () => {
+    const id = await finalized();
+    const res = await api.request('GET', `/v1/invoices/${id}/payments`, { token: a.adminKey });
+    expect(res.json<{ data: unknown[] }>().data).toEqual([]);
+    for (const unknown of [randomUUID(), 'not-a-uuid']) {
+      const missing = await api.request('GET', `/v1/invoices/${unknown}/payments`, {
+        token: a.adminKey,
+      });
+      expect(missing.statusCode).toBe(404);
+    }
+  });
+
   it('refuses an invoice that is already paid or voided', async () => {
     const paid = await finalized('paid');
     const voided = await finalized();
@@ -237,6 +275,10 @@ describe('cross-tenant isolation (FR-TEN-07)', () => {
       const res = await post(`/v1/invoices/${id}/${action}`, body, b.adminKey);
       expect(res.statusCode, action).toBe(404);
     }
+    const payments = await api.request('GET', `/v1/invoices/${id}/payments`, {
+      token: b.adminKey,
+    });
+    expect(payments.statusCode).toBe(404);
     const unchanged = await api.request('GET', `/v1/invoices/${id}`, { token: a.adminKey });
     expect(unchanged.json<InvoiceBody>()).toMatchObject({ status: 'finalized', credited_cents: 0 });
   });

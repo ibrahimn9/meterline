@@ -68,6 +68,7 @@ export {
   metricListResponse,
   metricPreviewResponse,
   metricResponse,
+  paymentAttemptListResponse,
   paymentMethodSetupResponse,
   planListResponse,
   planResponse,
