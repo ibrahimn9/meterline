@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { metricCodeSchema } from './events.ts';
 
 /** Not in the LLD, chosen for v1 to keep a plan version and a preview small. */
-export const PLAN_LIMITS = { maxCharges: 20, maxTiers: 50, maxPreviewQuantities: 20 } as const;
+export const PLAN_LIMITS = { maxCharges: 20, maxTiers: 50, maxCurvePoints: 100 } as const;
 
 /** ≥ 0 with at most 12 decimals (FR-PLN-05, BR-01); 18 integer digits fit numeric(30,12). */
 export const priceSchema = z
@@ -125,3 +125,65 @@ export const createPlanSchema = z
 
 export type CreatePlanRequest = z.output<typeof createPlanSchema>;
 export type PlanVersionRequest = z.output<typeof planVersionSchema>;
+
+/** A draft charge priced at one quantity (FR-PLN-07); the metric code is only a label. */
+const previewChargeSchema = z
+  .strictObject({
+    metric_code: metricCodeSchema.optional(),
+    free_units: quantitySchema.optional(),
+    /** The period aggregate to price. */
+    quantity: quantitySchema,
+    model: z.enum(['flat', 'per_unit', 'graduated', 'volume', 'package']),
+    config: z.unknown(),
+  })
+  .transform((value, ctx) => {
+    const parsed = chargeConfigFields.safeParse({ model: value.model, config: value.config });
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+      }
+      return z.NEVER;
+    }
+    return {
+      metricCode: value.metric_code ?? null,
+      freeUnits: value.free_units ?? '0',
+      quantity: value.quantity,
+      ...parsed.data,
+    };
+  });
+
+/**
+ * POST /v1/pricing/preview (FR-PLN-07, blueprint S5): a draft plan's charges each priced at a
+ * quantity, plus the base fee; optionally one charge's price curve from 0 to `max`.
+ */
+export const pricingPreviewSchema = z
+  .strictObject({
+    base_fee: priceSchema.optional(),
+    charges: z.array(previewChargeSchema).min(1).max(PLAN_LIMITS.maxCharges),
+    curve: z
+      .strictObject({
+        charge: z
+          .int()
+          .min(0)
+          .max(PLAN_LIMITS.maxCharges - 1),
+        max: quantitySchema,
+        points: z.int().min(2).max(PLAN_LIMITS.maxCurvePoints),
+      })
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.curve !== undefined && value.curve.charge >= value.charges.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['curve', 'charge'],
+        message: 'no charge at this index',
+      });
+    }
+  })
+  .transform((value) => ({
+    baseFee: value.base_fee ?? '0',
+    charges: value.charges,
+    curve: value.curve ?? null,
+  }));
+
+export type PricingPreviewRequest = z.output<typeof pricingPreviewSchema>;

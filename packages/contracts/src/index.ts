@@ -48,6 +48,7 @@ export {
   PLAN_LIMITS,
   planVersionSchema,
   priceSchema,
+  pricingPreviewSchema,
   quantitySchema,
 } from './plans.ts';
 export type {
@@ -55,4 +56,5 @@ export type {
   ChargeRequest,
   CreatePlanRequest,
   PlanVersionRequest,
+  PricingPreviewRequest,
 } from './plans.ts';

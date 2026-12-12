@@ -73,7 +73,7 @@ const SNAKE: Record<string, string> = {
  * LLD 4 §2.1 on every charge. All problems of all charges come back at once, as 422 with
  * pointers into the request (LLD 6 §1 example: /charges/0/config/tiers).
  */
-export function checkCharges(charges: readonly ChargeRequest[]): ChargeConfig[] {
+export function checkCharges(charges: readonly ChargeConfigRequest[]): ChargeConfig[] {
   const errors: { pointer: string; message: string }[] = [];
   const configs = charges.map((charge, index) => {
     const config = toChargeConfig(charge);

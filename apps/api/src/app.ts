@@ -13,6 +13,7 @@ import type { Logger } from '@meterline/observability';
 import { renderLookup } from './events/event-lookup.ts';
 import { MetricsController } from './catalog/metrics.ts';
 import { PlansController } from './catalog/plans.ts';
+import { PricingController } from './catalog/pricing.ts';
 import { UsageController } from './usage/usage.ts';
 import { keyOf } from './http/context.ts';
 import { AdminKeyGuard, WIRED } from './http/guard.ts';
@@ -112,6 +113,7 @@ export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
         EventsController,
         MetricsController,
         PlansController,
+        PricingController,
         UsageController,
         HealthController,
       ],
