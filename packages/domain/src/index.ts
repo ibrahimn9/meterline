@@ -5,3 +5,4 @@ export { DomainError } from './errors.ts';
 export * from './money/index.ts';
 export * from './periods/index.ts';
 export * from './pricing/index.ts';
+export * from './billing/index.ts';
