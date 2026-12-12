@@ -1,0 +1,149 @@
+/* Meterline design tokens — v1 (2026-12-11)
+ * Source of truth for colours, type, spacing and motion. Contrast ratios for every
+ * text/background pair are listed in ../02-design-tokens.md.
+ * Fonts are local files in ./fonts (SIL OFL 1.1, licences in ./licenses).
+ */
+
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Inter Tight";
+  src: url("./fonts/inter-tight-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800; font-style: normal; font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ---- Surfaces ---- */
+  --ml-bg-page:        #f6f6f4;   /* app background */
+  --ml-bg-surface:     #ffffff;   /* cards, tables, panels */
+  --ml-bg-subtle:      #f1f1ef;   /* table header, row hover, code blocks */
+  --ml-bg-muted:       #eeeff1;   /* neutral tints (draft badge) */
+  --ml-bg-inverse:     #1c1d20;   /* tooltips, toasts */
+
+  /* ---- Borders ---- */
+  --ml-border-hairline: #e4e4e2;  /* dividers, card edges (decorative, no contrast requirement) */
+  --ml-border-control:  #8b8e94;  /* inputs, checkboxes, outlined badges — 3.28:1 on surface */
+
+  /* ---- Text ---- */
+  --ml-text-primary:   #1c1d20;   /* 16.85:1 on surface */
+  --ml-text-secondary: #5c5f66;   /*  6.40:1 on surface */
+  --ml-text-disabled:  #80848b;   /*  3.76:1 — disabled controls only (WCAG-exempt) */
+  --ml-text-inverse:   #ededee;
+
+  /* ---- Brand / interactive (shared with ibrahimhamdani.dev) ---- */
+  --ml-accent:         #455ce9;   /* buttons, links, focus — 5.30:1 on white both ways */
+  --ml-accent-hover:   #334bd3;
+  --ml-accent-subtle:  #eceffd;   /* selected nav item, selected row */
+  --ml-accent-text:    #3346c4;   /* text on accent-subtle — 6.51:1 */
+  --ml-on-accent:      #ffffff;
+  --ml-focus-ring:     #455ce9;
+
+  /* ---- Status (reserved: never used for anything else; always with icon + label) ---- */
+  --ml-status-success-text: #167033;  --ml-status-success-bg: #e9f5ec;   /* paid */
+  --ml-status-danger-text:  #b42318;  --ml-status-danger-bg:  #fdecea;   /* payment failed, errors */
+  --ml-status-warning-text: #8a5a00;  --ml-status-warning-bg: #fdf3dc;   /* retrying, test mode */
+  --ml-status-neutral-text: #5c5f66;  --ml-status-neutral-bg: #eeeff1;   /* draft, voided */
+
+  /* ---- Chart (validated: CVD-safe adjacent order; see 02-design-tokens.md) ---- */
+  --ml-chart-surface:  #ffffff;
+  --ml-chart-grid:     #e4e4e2;
+  --ml-chart-axis:     #8b8e94;
+  --ml-series-1: #455ce9;  --ml-series-2: #f47230;  --ml-series-3: #00b894;  --ml-series-4: #f2a600;
+  --ml-series-5: #ee7fac;  --ml-series-6: #008a17;  --ml-series-7: #6a4ce2;  --ml-series-8: #ec4647;
+
+  /* ---- Typography ---- */
+  --ml-font-ui:      "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ml-font-display: "Inter Tight", "Inter", system-ui, sans-serif;
+  --ml-font-mono:    "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --ml-text-xs:   12px;  --ml-leading-xs:   16px;   /* meta, axis ticks, badges */
+  --ml-text-sm:   13px;  --ml-leading-sm:   20px;   /* tables, dense lists */
+  --ml-text-md:   14px;  --ml-leading-md:   20px;   /* body, controls (base) */
+  --ml-text-lg:   16px;  --ml-leading-lg:   24px;   /* section titles */
+  --ml-text-xl:   20px;  --ml-leading-xl:   28px;   /* page titles (display font) */
+  --ml-text-2xl:  28px;  --ml-leading-2xl:  36px;   /* stat tile values */
+  --ml-text-hero: 48px;  --ml-leading-hero: 52px;   /* one hero figure per page, max */
+
+  --ml-weight-regular: 400;
+  --ml-weight-medium:  500;
+  --ml-weight-semibold: 600;
+
+  /* ---- Spacing (4 px grid) ---- */
+  --ml-space-1: 4px;  --ml-space-2: 8px;  --ml-space-3: 12px; --ml-space-4: 16px;
+  --ml-space-5: 20px; --ml-space-6: 24px; --ml-space-8: 32px; --ml-space-10: 40px; --ml-space-12: 48px;
+
+  /* ---- Shape ---- */
+  --ml-radius-sm: 4px;   /* badges, chart data-ends */
+  --ml-radius-md: 6px;   /* buttons, inputs */
+  --ml-radius-lg: 8px;   /* cards, dialogs */
+
+  /* ---- Elevation: borders first; one shadow only for floating layers ---- */
+  --ml-shadow-float: 0 8px 24px rgba(28, 29, 32, 0.12), 0 0 0 1px rgba(28, 29, 32, 0.06);
+
+  /* ---- Motion (portfolio easing) ---- */
+  --ml-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ml-duration-fast: 120ms;
+  --ml-duration-base: 180ms;
+
+  /* ---- Layout ---- */
+  --ml-sidebar-width: 232px;
+  --ml-content-max:   1280px;
+  --ml-row-compact:   36px;
+  --ml-row-comfortable: 44px;
+  --ml-control-height: 32px;
+}
+
+/* Dark: selected values, not an automatic inversion. Same roles. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ml-bg-page:        #0e0f11;
+  --ml-bg-surface:     #141517;
+  --ml-bg-subtle:      #1c1d20;
+  --ml-bg-muted:       #24262b;
+  --ml-bg-inverse:     #ededee;
+
+  --ml-border-hairline: #2a2c31;
+  --ml-border-control:  #6b6f77;   /* 3.62:1 on surface */
+
+  --ml-text-primary:   #ededee;    /* 15.62:1 */
+  --ml-text-secondary: #9a9ea5;    /*  6.79:1 */
+  --ml-text-disabled:  #6b6f77;
+  --ml-text-inverse:   #1c1d20;
+
+  --ml-accent:         #7d8ff5;    /* 6.19:1 on surface */
+  --ml-accent-hover:   #9aa8ff;
+  --ml-accent-subtle:  #1b2040;
+  --ml-accent-text:    #9aa8ff;    /* 7.10:1 on accent-subtle */
+  --ml-on-accent:      #0e0f11;    /* 6.50:1 on accent */
+  --ml-focus-ring:     #7d8ff5;
+
+  --ml-status-success-text: #4ac26b;  --ml-status-success-bg: #12261a;
+  --ml-status-danger-text:  #ff7b72;  --ml-status-danger-bg:  #2d1517;
+  --ml-status-warning-text: #e3b341;  --ml-status-warning-bg: #2b2210;
+  --ml-status-neutral-text: #9a9ea5;  --ml-status-neutral-bg: #24262b;
+
+  --ml-chart-surface:  #141517;
+  --ml-chart-grid:     #2a2c31;
+  --ml-chart-axis:     #6b6f77;
+  --ml-series-1: #7d8ff5;  --ml-series-2: #e76624;  --ml-series-3: #00a888;  --ml-series-4: #d28e05;
+  --ml-series-5: #e24d8b;  --ml-series-6: #0aac23;  --ml-series-7: #9887ef;  --ml-series-8: #eb6263;
+
+  --ml-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Numbers: tabular figures in columns and axes only; proportional for standalone figures. */
+.ml-num-tabular { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ml-duration-fast: 0ms; --ml-duration-base: 0ms; }
+}

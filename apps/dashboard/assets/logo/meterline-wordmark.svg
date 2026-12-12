@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 32" width="164" height="32" role="img" aria-label="Meterline">
+  <!-- Wordmark uses Inter Tight 600 (OFL). Convert text to outlines before using outside the app. -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M4 24H28" stroke="#1c1d20" stroke-width="2"/>
+    <path d="M6 24V19M11 24V19M21 24V19M26 24V19" stroke="#1c1d20" stroke-width="2"/>
+    <path d="M16 24V8" stroke="#455ce9" stroke-width="3"/>
+  </g>
+  <text x="38" y="23" font-family="'Inter Tight', Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4" fill="#1c1d20">meterline</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Meterline">
+  <rect width="32" height="32" rx="7" fill="#1c1d20"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M5 23H27" stroke="#ededee" stroke-width="2"/>
+    <path d="M7 23V19M11.5 23V19M20.5 23V19M25 23V19" stroke="#ededee" stroke-width="2"/>
+    <path d="M16 23V9" stroke="#7d8ff5" stroke-width="3"/>
+  </g>
+</svg>

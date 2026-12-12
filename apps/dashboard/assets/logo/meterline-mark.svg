@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Meterline">
+  <!-- A measuring line: regular ticks, one unit marked. Stroke-based, scales cleanly from 16px up. -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M4 24H28" stroke="#1c1d20" stroke-width="2"/>
+    <path d="M6 24V19M11 24V19M21 24V19M26 24V19" stroke="#1c1d20" stroke-width="2"/>
+    <path d="M16 24V8" stroke="#455ce9" stroke-width="3"/>
+  </g>
+</svg>

@@ -6,7 +6,7 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
-    "paths": { "@ui-assets/*": ["../../system-design/05-ui-ux/assets/*"] }
+    "paths": { "@ui-assets/*": ["./assets/*"] }
   },
   "include": ["src", "test", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

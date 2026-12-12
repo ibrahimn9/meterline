@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
 import { buildOpenApi, OPERATIONS } from '../src/index.ts';
 
 const root = new URL('../../../', import.meta.url);
+const lldSpec = new URL('system-design/03-lld/06-api-specification.md', root);
 
 describe('OpenAPI document (LLD 6, NFR-DX-02)', () => {
   it('is checked in as generated: run `pnpm openapi:generate` after changing the registry', () => {
@@ -37,8 +38,9 @@ describe('OpenAPI document (LLD 6, NFR-DX-02)', () => {
     },
   );
 
-  it('documents only endpoints listed in LLD 6 §2, under /v1', () => {
-    const lld = readFileSync(new URL('system-design/03-lld/06-api-specification.md', root), 'utf8');
+  // The public repository is published without system-design/; the check runs where it exists.
+  it.runIf(existsSync(lldSpec))('documents only endpoints listed in LLD 6 §2, under /v1', () => {
+    const lld = readFileSync(lldSpec, 'utf8');
     const listed = new Set<string>();
     for (const line of lld.split('\n')) {
       const row = /^\| ([A-Z, ]+) \| (`[^|]+`) \|/.exec(line);

@@ -5,3 +5,5 @@ requirements/
 system-design/
 pnpm-lock.yaml
 coverage/
+# A byte-for-byte copy of system-design/05-ui-ux/assets (apps/dashboard/test/assets.test.ts).
+apps/dashboard/assets/
