@@ -95,7 +95,7 @@ export type {
   PlanWriteRefusal,
   PlanWriteResult,
 } from './plans.ts';
-export { billingQueue, cancelJob, enqueueJob } from './jobs.ts';
+export { BILLING_SHARDS, billingQueue, cancelJob, enqueueJob } from './jobs.ts';
 export type { JobRequest, TenantJobTask } from './jobs.ts';
 export { findPlanVersion } from './plans.ts';
 export {

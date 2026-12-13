@@ -79,7 +79,7 @@ export async function queueClose(
     },
     runAt,
     jobKey: closeJobKey(subscription.id, subscription.currentPeriodStart),
-    queue: billingQueue(tenantId),
+    queue: billingQueue(tenantId, subscription.id),
   });
 }
 

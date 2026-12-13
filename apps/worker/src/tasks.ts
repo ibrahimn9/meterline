@@ -91,7 +91,7 @@ export async function schedulePeriodCloses(
           periodStart: close.periodStart.toISOString(),
         },
         jobKey: closeJobKey(close.tenantId, close.subscriptionId, close.periodStart),
-        queue: billingQueue(close.tenantId),
+        queue: billingQueue(close.tenantId, close.subscriptionId),
         maxAttempts: CLOSE_MAX_ATTEMPTS,
       });
     }
@@ -126,7 +126,7 @@ export function closePeriodTask(deps: TaskDeps): Task {
             payload.subscriptionId,
             new Date(payload.periodStart),
           ),
-          queueName: billingQueue(payload.tenantId),
+          queueName: billingQueue(payload.tenantId, payload.subscriptionId),
           runAt: outcome.runAt,
           maxAttempts: CLOSE_MAX_ATTEMPTS,
         });

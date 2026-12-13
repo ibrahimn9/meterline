@@ -1,3 +1,4 @@
+import { billingQueue } from '@meterline/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startApi } from './support.ts';
@@ -190,7 +191,8 @@ describe('POST /v1/subscriptions/{id}/terminate (FR-SUB-04, LLD 4 §4.3)', () =>
     expect(jobs[0]).toMatchObject({
       task: 'close_period',
       key: `${a.tenantId}:close:${sub.id}:${sub.current_period_start}`,
-      queue: `billing:${a.tenantId}`,
+      // ADR-025: the subscription's shard of the tenant's billing queues.
+      queue: billingQueue(a.tenantId, sub.id),
       payload: {
         tenantId: a.tenantId,
         subscriptionId: sub.id,

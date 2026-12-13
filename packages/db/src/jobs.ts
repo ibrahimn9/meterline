@@ -31,9 +31,19 @@ export async function enqueueJob(tx: Tx, job: JobRequest): Promise<void> {
   ]);
 }
 
-/** Tech spec §5: billing work of one tenant runs serially. */
-export function billingQueue(tenantId: string): string {
-  return `billing:${tenantId}`;
+/** ADR-025: how many period closes of one tenant may run at once. */
+export const BILLING_SHARDS = 4;
+
+/**
+ * ADR-025 (replaces tech spec §5's one billing queue per tenant): a tenant's closes are spread
+ * over BILLING_SHARDS queues, chosen by subscription, so one subscription's periods still close
+ * in order while up to BILLING_SHARDS of the tenant's subscriptions close at once. The last hex
+ * digit of a UUIDv7 is random, so the shards fill evenly.
+ */
+export function billingQueue(tenantId: string, subscriptionId: string): string {
+  const shard = Number.parseInt(subscriptionId.slice(-1), 16) % BILLING_SHARDS;
+  if (Number.isNaN(shard)) throw new Error(`not a UUID: ${subscriptionId}`);
+  return `billing:${tenantId}:${String(shard)}`;
 }
 
 /** LLD 4 §9: removes this tenant's job with `jobKey` (tenant-prefixed by cancel_job, ADR-021). */
