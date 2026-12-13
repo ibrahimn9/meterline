@@ -1,5 +1,5 @@
 -- LLD 2 §1. Raw usage events: the billing source of truth (ADR-002). Written by the sink only.
-CREATE TABLE events
+CREATE TABLE IF NOT EXISTS events
 (
     tenant_id        UUID,
     customer_id      UUID,                               -- internal id, resolved by ingest

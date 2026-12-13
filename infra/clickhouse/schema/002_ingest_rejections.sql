@@ -1,5 +1,5 @@
 -- LLD 2 §2. Rejected events (ingest and sink stages), kept 30 days for the dashboard (FR-UI-06).
-CREATE TABLE ingest_rejections
+CREATE TABLE IF NOT EXISTS ingest_rejections
 (
     tenant_id      UUID,
     rejected_at    DateTime64(3, 'UTC'),

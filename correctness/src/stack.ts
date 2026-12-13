@@ -3,10 +3,9 @@
  * Redpanda (production topics) and Redis, all from Testcontainers, plus a seeded tenant.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
 
 import { KafkaJS } from '@confluentinc/kafka-javascript';
-import { createClickHouseClient } from '@meterline/clickhouse';
+import { createClickHouseClient, migrateClickHouse } from '@meterline/clickhouse';
 import type { ClickHouseClient } from '@meterline/clickhouse';
 import { migrate } from '@meterline/db';
 import { TOPICS } from '@meterline/log';
@@ -28,7 +27,6 @@ import pg from 'pg';
 const APP_PASSWORD = 'app_replay';
 const SYSTEM_PASSWORD = 'system_replay';
 const CH_DATABASE = 'meterline';
-const SCHEMA_DIR = new URL('../../infra/clickhouse/schema/', import.meta.url);
 
 export interface Stack {
   postgres: StartedPostgres;
@@ -45,15 +43,6 @@ export interface Stack {
   /** external_id → internal customer id. */
   customerIds: Map<string, string>;
   stop(): Promise<void>;
-}
-
-/** Statements of a schema file: comments dropped, split on the `;` that ends each statement. */
-function statements(sql: string): string[] {
-  return sql
-    .replace(/--[^\n]*/g, '')
-    .split(';')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
 }
 
 async function createTopics(brokers: string): Promise<void> {
@@ -93,11 +82,7 @@ export async function startStack(customers: string[]): Promise<Stack> {
   await admin.command({ query: `CREATE DATABASE ${CH_DATABASE}` });
   await admin.close();
   const ch = createClickHouseClient({ ...clickhouse, database: CH_DATABASE });
-  for (const file of (await readdir(SCHEMA_DIR)).filter((f) => f.endsWith('.sql')).sort()) {
-    for (const query of statements(await readFile(new URL(file, SCHEMA_DIR), 'utf8'))) {
-      await ch.command({ query });
-    }
-  }
+  await migrateClickHouse(ch);
   await createTopics(redpanda.brokers);
 
   const pgAdmin = new pg.Client({ connectionString: postgres.adminUrl });

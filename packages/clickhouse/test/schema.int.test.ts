@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sinkInsertSettings } from '../src/index.ts';
-import { createTestClickHouse } from './support.ts';
+import { createTestClickHouse, statements } from './support.ts';
 import type { TestClickHouse } from './support.ts';
 
 let ch: TestClickHouse;
@@ -199,5 +200,99 @@ describe('ingest_rejections (LLD 2 §2)', () => {
     expect(await scalar('SHOW CREATE TABLE ingest_rejections')).toContain(
       'TTL toDateTime(rejected_at) + toIntervalDay(30)',
     );
+  });
+});
+
+describe('events_hourly rollup (LLD 2 §1.1, ADR-026)', () => {
+  const rollupTenant = randomUUID();
+
+  /** `count` events received in the hour of `hour`, from log partition 3. */
+  function received(hour: string, count: number, firstOffset: number): EventRow[] {
+    return Array.from({ length: count }, (_, i) => ({
+      tenant_id: rollupTenant,
+      customer_id: customerId,
+      code: 'tokens',
+      timestamp: '2026-12-10 08:00:00.000',
+      transaction_id: `roll_${String(firstOffset + i)}`,
+      properties: '{"tokens":1}',
+      received_at: `${hour}:${String(i % 60).padStart(2, '0')}.000`,
+      source_partition: 3,
+      source_offset: firstOffset + i,
+    }));
+  }
+
+  async function insert(rows: EventRow[], token: string): Promise<void> {
+    await ch.client.insert({
+      table: 'events',
+      values: rows,
+      format: 'JSONEachRow',
+      clickhouse_settings: sinkInsertSettings(token),
+    });
+  }
+
+  async function hourly(): Promise<Record<string, string>[]> {
+    const result = await ch.client.query({
+      query: `SELECT toString(hour_start) AS hour, toString(sum(events)) AS events
+              FROM events_hourly WHERE tenant_id = {tenant:UUID}
+              GROUP BY hour_start ORDER BY hour_start`,
+      query_params: { tenant: rollupTenant },
+      format: 'JSONEachRow',
+    });
+    return result.json();
+  }
+
+  it('counts every stored row by tenant and hour received, and skips a token-deduplicated retry', async () => {
+    await insert(received('2026-12-10 09:15', 4, 0), 'events.raw.v1:3:0-3');
+    await insert(received('2026-12-10 11:40', 2, 4), 'events.raw.v1:3:4-5');
+    // The sink retried the first batch after a crash: same offsets, same token.
+    await insert(received('2026-12-10 09:15', 4, 0), 'events.raw.v1:3:0-3');
+    expect(await hourly()).toEqual([
+      { hour: '2026-12-10 09:00:00', events: '4' },
+      { hour: '2026-12-10 11:00:00', events: '2' },
+    ]);
+  });
+
+  it('counts a copy written under another token, which never merges out of the rollup', async () => {
+    // A rebalance changed the batch boundaries (ADR-003 failure row 3): one event stored twice.
+    await insert(received('2026-12-10 11:40', 1, 4), 'events.raw.v1:3:4-4');
+    await ch.client.command({ query: 'OPTIMIZE TABLE events FINAL' });
+    await ch.client.command({ query: 'OPTIMIZE TABLE events_hourly FINAL' });
+    expect(await hourly()).toEqual([
+      { hour: '2026-12-10 09:00:00', events: '4' },
+      { hour: '2026-12-10 11:00:00', events: '3' },
+    ]);
+  });
+
+  it('backfills from events when the file runs again, without counting twice', async () => {
+    await ch.client.command({ query: 'TRUNCATE TABLE events' });
+    await insert(received('2026-12-10 09:15', 3, 100), 'events.raw.v1:3:100-102');
+    const file = await readFile(
+      new URL('../../../infra/clickhouse/schema/003_events_hourly.sql', import.meta.url),
+      'utf8',
+    );
+    for (const query of statements(file)) await ch.client.command({ query });
+    for (const query of statements(file)) await ch.client.command({ query });
+    expect(await hourly()).toEqual([{ hour: '2026-12-10 09:00:00', events: '3' }]);
+    const ddl = await scalar('SHOW CREATE TABLE events_hourly');
+    expect(ddl).toContain('ENGINE = SummingMergeTree');
+    expect(ddl).toContain('non_replicated_deduplication_window = 1000');
+  });
+
+  it('counts two different inserts without a token that give the same hourly row', async () => {
+    // Bulk loads insert without a token; the rollup's dedup must not mistake one for the other.
+    await ch.client.insert({
+      table: 'events',
+      values: received('2026-12-10 14:05', 1, 200),
+      format: 'JSONEachRow',
+    });
+    await ch.client.insert({
+      table: 'events',
+      values: received('2026-12-10 14:05', 1, 201),
+      format: 'JSONEachRow',
+    });
+    expect(await hourly()).toEqual([
+      { hour: '2026-12-10 09:00:00', events: '3' },
+      { hour: '2026-12-10 14:00:00', events: '2' },
+    ]);
   });
 });

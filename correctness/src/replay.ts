@@ -83,6 +83,13 @@ log(`generated ${String(generated.sends.length)} sends (${String(generated.uniqu
 const t0 = performance.now();
 const stack = await startStack(generated.customers);
 log(`infrastructure up in ${String(Math.round(performance.now() - t0))} ms`);
+// Check 6 compares the hourly rollup with the rows in events, which only holds while no merge has
+// collapsed a crash copy. Paused merges leave about 600 parts per 50,000 events, so larger runs
+// would reach ClickHouse's parts limits: they keep merges on and skip the check.
+const ROLLUP_CHECK_MAX_EVENTS = 100_000;
+const mergesPaused = generated.uniqueEvents <= ROLLUP_CHECK_MAX_EVENTS;
+if (mergesPaused) await stack.ch.command({ query: 'SYSTEM STOP MERGES events' });
+else log(`check 6 skipped: more than ${String(ROLLUP_CHECK_MAX_EVENTS)} events need merges`);
 
 const runId = new Date().toISOString().replace(/[:.]/g, '-');
 const ingest = managedProcess({
@@ -201,6 +208,7 @@ try {
     expectedCounts: generated.expectedCounts,
     customerIds: stack.customerIds,
     acknowledged: sent.acknowledged,
+    mergesPaused,
   });
   verified.checks.unshift({
     name: '0. Every unique event acknowledged, none rejected',

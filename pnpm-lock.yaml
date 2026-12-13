@@ -462,6 +462,9 @@ importers:
       '@clickhouse/client':
         specifier: 1.26.0
         version: 1.26.0
+      '@meterline/observability':
+        specifier: workspace:*
+        version: link:../observability
     devDependencies:
       '@meterline/testing':
         specifier: workspace:*

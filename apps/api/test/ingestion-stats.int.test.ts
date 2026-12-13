@@ -19,6 +19,8 @@ let b: Tenant;
 let thisHour: number;
 /** a-now-1 as stored: a crash copy is this very row sent again. */
 let stored: EventRow;
+let setup: EventRow[];
+const setupToken = `stats:${randomUUID()}`;
 
 interface Stats {
   range: string;
@@ -80,19 +82,16 @@ beforeAll(async () => {
   thisHour = Math.floor(Date.now() / HOUR) * HOUR;
   stored = event(a.tenantId, 'a-now-1', thisHour);
   const threeHoursAgo = thisHour - 3 * HOUR + 1_000;
-  await insertEvents(
-    api.ch.client,
-    [
-      stored,
-      event(a.tenantId, 'a-now-2', thisHour),
-      event(a.tenantId, 'a-now-3', thisHour),
-      event(a.tenantId, 'a-3h-1', threeHoursAgo),
-      event(a.tenantId, 'a-3h-2', threeHoursAgo),
-      event(a.tenantId, 'a-2d', thisHour - 48 * HOUR),
-      event(b.tenantId, 'b-now', thisHour),
-    ],
-    `stats:${randomUUID()}`,
-  );
+  setup = [
+    stored,
+    event(a.tenantId, 'a-now-2', thisHour),
+    event(a.tenantId, 'a-now-3', thisHour),
+    event(a.tenantId, 'a-3h-1', threeHoursAgo),
+    event(a.tenantId, 'a-3h-2', threeHoursAgo),
+    event(a.tenantId, 'a-2d', thisHour - 48 * HOUR),
+    event(b.tenantId, 'b-now', thisHour),
+  ];
+  await insertEvents(api.ch.client, setup, setupToken);
   const rejection = (tenantId: string, reason: string, atMs: number, txn: string) => ({
     tenantId,
     rejectedAtMs: atMs,
@@ -147,14 +146,18 @@ describe('GET /v1/ingestion/stats (FR-UI-06)', () => {
     expect(s.rejections_by_reason).toEqual([{ reason: 'invalid_schema', count: 1 }]);
   });
 
-  // Rows are counted, not distinct ids (LLD 6, as built): a copy left by a sink crash between
-  // the ClickHouse insert and the registry commit, re-sent under another token (ADR-003 failure
-  // row 3), counts until ClickHouse merges it away. Last in the block: it restores the counts.
-  it('counts a crash copy until ClickHouse merges it', async () => {
+  // The counts come from the hourly rollup (ADR-026). A sink batch retried under its own token
+  // adds nothing; a copy left by a crash between the ClickHouse insert and the registry commit and
+  // re-sent under another token (ADR-003 failure row 3) counts, also after ClickHouse merges the
+  // events table. Last in the block that reads `accepted`: it leaves the count at 6.
+  it('ignores a retried batch and keeps counting a crash copy after merges', async () => {
+    await insertEvents(api.ch.client, setup, setupToken);
+    expect((await stats(a.adminKey)).totals.accepted).toBe(5);
     await insertEvents(api.ch.client, [stored], `stats:${randomUUID()}`);
     expect((await stats(a.adminKey)).totals.accepted).toBe(6);
     await api.ch.client.command({ query: 'OPTIMIZE TABLE events FINAL' });
-    expect((await stats(a.adminKey)).totals.accepted).toBe(5);
+    await api.ch.client.command({ query: 'OPTIMIZE TABLE events_hourly FINAL' });
+    expect((await stats(a.adminKey)).totals.accepted).toBe(6);
   });
 
   it('reports the sink caught up, behind with its idle time, and behind without a watermark', async () => {

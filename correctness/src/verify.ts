@@ -126,6 +126,8 @@ export interface VerifyInput {
   expectedCounts: Map<string, number>;
   customerIds: Map<string, string>;
   acknowledged: Set<string>;
+  /** Merges on events were paused for the run, so every copy written is still a row. */
+  mergesPaused: boolean;
 }
 
 export interface VerifyResult {
@@ -228,6 +230,14 @@ export async function verify(input: VerifyInput): Promise<VerifyResult> {
     'SELECT count() AS n FROM events WHERE tenant_id = {tenantId:UUID}',
     tenant,
   );
+  // The rollup counts every row inserted into events once, a sink batch retried under its own
+  // token included (ADR-026). With merges paused, the rows of events are exactly those inserted.
+  const [rollup] = await chRows<{ n: string }>(
+    input.ch,
+    'SELECT sum(events) AS n FROM events_hourly WHERE tenant_id = {tenantId:UUID}',
+    tenant,
+  );
+  if (input.mergesPaused) await input.ch.command({ query: 'SYSTEM START MERGES events' });
   await input.ch.command({ query: 'OPTIMIZE TABLE events FINAL' });
   const reconciliation = await chRows(
     input.ch,
@@ -242,6 +252,13 @@ export async function verify(input: VerifyInput): Promise<VerifyResult> {
     0,
     reconciliation.length,
   );
+  if (input.mergesPaused) {
+    check(
+      '6. Hourly rollup = rows stored in ClickHouse, crash copies included (ADR-026)',
+      physical?.n ?? -1,
+      rollup?.n ?? -1,
+    );
+  }
 
   return { checks, physicalBeforeOptimize: Number(physical?.n ?? -1), logMessages: messages };
 }

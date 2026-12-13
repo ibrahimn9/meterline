@@ -9,7 +9,7 @@ The design was researched and decided before any code was written. Do not re-des
 Order of authority (higher wins when two documents disagree):
 
 1. Ibrahim's instructions in the current session.
-2. `system-design/01-architecture/adr/` (ADR-001 … ADR-025): decisions and their reasons.
+2. `system-design/01-architecture/adr/` (ADR-001 … ADR-026): decisions and their reasons.
 3. `system-design/03-lld/`: exact schemas, algorithms, API contract.
 4. `system-design/04-technical-specification/technical-specification.md`: stack, repo layout, conventions, testing, CI/CD.
 5. `system-design/02-hld/hld.md` and `01-architecture/architecture-overview.md`.
@@ -133,7 +133,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Everything CI runs, in CI order | `pnpm ci:local` |
 | Dev stack up / down (creates `infra/compose/.env` from `.env.example` on first run) | `pnpm stack:up` / `pnpm stack:down` |
 | Dev stack with the HLD §5 load-test memory limits of the VPS (for load tests; plain `stack:up` goes back to the dev limits) | `STACK_LIMITS=vps pnpm stack:up` |
-| DB migrations against the dev stack (reads `infra/compose/.env`) | `pnpm db:migrate` |
+| DB migrations against the dev stack: PostgreSQL, then new ClickHouse schema files (reads `infra/compose/.env`; run with the sink stopped) | `pnpm db:migrate` |
 
 One test file: `pnpm exec vitest run --project unit <path>` (or `--project integration`).
 

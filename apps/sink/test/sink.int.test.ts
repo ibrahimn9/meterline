@@ -176,6 +176,9 @@ describe('crash positions (ADR-003)', () => {
   });
 
   it('after the ClickHouse insert, redelivered with other batch boundaries: FINAL collapses the copies', async () => {
+    // Physical copies are counted before a background merge collapses them; the extra work of
+    // the rollup view (ADR-026) on each insert gave the merge time to run first.
+    await ch.client.command({ query: 'SYSTEM STOP MERGES events' });
     const topic = `t.${randomUUID()}`;
     const all = events('c3_', 8);
     const crash = deps({
@@ -193,6 +196,7 @@ describe('crash positions (ADR-003)', () => {
     });
     expect(await stored('c3_')).toEqual({ physical: 13, final: 8 });
     expect(await registry('c3_')).toEqual({ rows: 8, duplicates: 0 });
+    await ch.client.command({ query: 'SYSTEM START MERGES events' });
   });
 
   it('after the PostgreSQL commit, before the offset commit: the registry reports duplicates and nothing is inserted', async () => {

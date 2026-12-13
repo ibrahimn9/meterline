@@ -41,23 +41,24 @@ function windowParams(window: HourWindow): Record<string, unknown> {
   };
 }
 
+const HOUR_MS = 3_600_000;
+
 /**
- * Stored events by the hour ingest accepted them, as rows. The sink inserts only events the
- * registry has just accepted, so a second row of an event exists only after a crash between the
- * ClickHouse insert and the registry commit (ADR-003), until ClickHouse merges it. Distinct ids
- * (uniqExact) were exact but held every id of the window in memory: 560 MB and 6.5 s on 14 M
- * events, and they failed under the dashboard load test. FINAL would merge the tenant's whole
- * history before the time filter applies.
+ * Stored events by the hour ingest accepted them, from the hourly rollup (LLD 2 §1.1, ADR-026):
+ * one row per tenant and hour instead of the tenant's raw events. The rollup counts rows as they
+ * are inserted, so a copy written after a sink crash (ADR-003 failure row 3) stays counted; the
+ * nightly reconciliation (LLD 2 §4.7) reports every such copy. The rollup holds whole hours, so
+ * the window must start on one; its end may fall inside an hour, which then counts in full.
  */
 export function compileAcceptedHourly(window: HourWindow): CompiledQuery {
+  if (window.fromMs % HOUR_MS !== 0) throw new Error('the window must start on a whole hour');
   return {
-    query: `SELECT toUnixTimestamp(toStartOfHour(received_at)) AS hour,
-       toString(count()) AS count
-FROM events
+    query: `SELECT toUnixTimestamp(hour_start) AS hour, toString(sum(events)) AS count
+FROM events_hourly
 WHERE tenant_id = {tenantId:UUID}
-  AND received_at >= {from:DateTime64(3, 'UTC')}
-  AND received_at <  {to:DateTime64(3, 'UTC')}
-GROUP BY hour ORDER BY hour`,
+  AND hour_start >= {from:DateTime64(3, 'UTC')}
+  AND hour_start <  {to:DateTime64(3, 'UTC')}
+GROUP BY hour_start ORDER BY hour_start`,
     params: windowParams(window),
   };
 }

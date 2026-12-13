@@ -34,6 +34,8 @@ export function createClickHouseClient(options: ClickHouseOptions): ClickHouseCl
 }
 
 export { sinkInsertSettings } from './settings.ts';
+export { ClickHouseMigrationChangedError, migrateClickHouse } from './migrate.ts';
+export type { ClickHouseMigrateResult } from './migrate.ts';
 export {
   DATETIME64_MAX_MS,
   DATETIME64_MIN_MS,
