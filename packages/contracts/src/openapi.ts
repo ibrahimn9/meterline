@@ -15,6 +15,7 @@ import { createApiKeySchema, rotateApiKeySchema } from './api-keys.ts';
 import { loginSchema, signupSchema } from './auth.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
+import { createUsageThresholdSchema } from './usage-thresholds.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
@@ -25,6 +26,8 @@ import {
   createdWebhookEndpointResponse,
   creditNoteResponse,
   deletedResponse,
+  usageThresholdListResponse,
+  usageThresholdResponse,
   customerListResponse,
   customerReadResponse,
   customerResponse,
@@ -364,6 +367,20 @@ const INVOICE_PARAM: Parameter = {
 };
 
 const LINE_ID = '0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7c';
+
+const THRESHOLD = {
+  id: '0193b2d1-0000-7000-8000-00000000a001',
+  object: 'usage_threshold' as const,
+  customer: { id: '0193b2c4-0000-7000-8000-000000000c01', external_id: 'acme-prod' },
+  metric_code: 'llm_tokens',
+  kind: 'percent' as const,
+  value: null,
+  percent: '80',
+  allowance: null,
+  trigger: '800000',
+  last_reached: null,
+  created_at: T,
+};
 
 const ENDPOINT_PARAM: Parameter = {
   name: 'id',
@@ -762,6 +779,92 @@ export const OPERATIONS: readonly Operation[] = [
       },
     },
     problems: ['invalid_request', 'not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/customers/{customer}/usage-thresholds',
+    operationId: 'createUsageThreshold',
+    summary: 'Alert when a metric reaches a quantity or a percentage of an allowance (v1.1)',
+    tag: 'Usage',
+    scope: 'admin',
+    requirements: ['FR-ALR-01'],
+    service: 'api',
+    idempotent: true,
+    parameters: [CUSTOMER_PARAM],
+    body: {
+      schema: createUsageThresholdSchema,
+      example: { metric_code: 'llm_tokens', kind: 'percent', percent: '80' },
+    },
+    responses: {
+      201: {
+        description:
+          'The threshold. `trigger` is the quantity it fires at under the current plan; a percent threshold without `allowance` takes the free units of the plan charge on the metric, and has `trigger: null` when there are none. The worker checks every 5 minutes and sends `usage.threshold_reached` once per period (ADR-027).',
+        schema: usageThresholdResponse,
+        example: THRESHOLD,
+      },
+    },
+    problems: ['invalid_request', 'not_found', 'idempotency_key_reused', 'payload_too_large'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}/usage-thresholds',
+    operationId: 'listUsageThresholds',
+    summary: 'List the customer’s usage thresholds (v1.1)',
+    tag: 'Usage',
+    scope: 'admin',
+    requirements: ['FR-ALR-01'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: {
+        description: 'Every threshold of the customer (at most 20), oldest first.',
+        schema: usageThresholdListResponse,
+        example: {
+          data: [
+            {
+              ...THRESHOLD,
+              last_reached: {
+                period_start: '2026-12-01T00:00:00.000Z',
+                threshold: '800000',
+                quantity: '812345',
+                reached_at: T,
+              },
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    },
+    problems: ['not_found'],
+  },
+  {
+    method: 'delete',
+    path: '/v1/customers/{customer}/usage-thresholds/{id}',
+    operationId: 'deleteUsageThreshold',
+    summary: 'Delete a usage threshold and its record of when it fired (v1.1)',
+    tag: 'Usage',
+    scope: 'admin',
+    requirements: ['FR-ALR-01'],
+    service: 'api',
+    parameters: [
+      CUSTOMER_PARAM,
+      {
+        name: 'id',
+        in: 'path',
+        description: 'The usage threshold id.',
+        required: true,
+        schema: z.uuid(),
+        example: THRESHOLD.id,
+      },
+    ],
+    responses: {
+      200: {
+        description: 'Deleted.',
+        schema: deletedResponse,
+        example: { id: THRESHOLD.id, object: 'usage_threshold', deleted: true },
+      },
+    },
+    problems: ['not_found'],
   },
   {
     method: 'post',

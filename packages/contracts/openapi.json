@@ -1696,6 +1696,962 @@
         }
       }
     },
+    "/v1/customers/{customer}/usage-thresholds": {
+      "post": {
+        "operationId": "createUsageThreshold",
+        "summary": "Alert when a metric reaches a quantity or a percentage of an allowance (v1.1)",
+        "tags": ["Usage"],
+        "description": "Requirements: FR-ALR-01.",
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "description": "The customer id (UUID) or `ext:{external_id}` (LLD 6 §1).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "ext:acme-prod"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Kept 24 h; the same key with another body is 422 idempotency_key_reused.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_]{1,64}$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "absolute"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,25})(\\.[0-9]{1,12})?$"
+                      }
+                    },
+                    "required": ["metric_code", "kind", "value"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_]{1,64}$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "percent"
+                      },
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+                      },
+                      "allowance": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,25})(\\.[0-9]{1,12})?$"
+                      }
+                    },
+                    "required": ["metric_code", "kind", "percent"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "example": {
+                "metric_code": "llm_tokens",
+                "kind": "percent",
+                "percent": "80"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The threshold. `trigger` is the quantity it fires at under the current plan; a percent threshold without `allowance` takes the free units of the plan charge on the metric, and has `trigger: null` when there are none. The worker checks every 5 minutes and sends `usage.threshold_reached` once per period (ADR-027).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "usage_threshold"
+                    },
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "external_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "external_id"],
+                      "additionalProperties": false
+                    },
+                    "metric_code": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["absolute", "percent"]
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "percent": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allowance": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "trigger": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_reached": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "period_start": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            },
+                            "threshold": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                            },
+                            "reached_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                            }
+                          },
+                          "required": ["period_start", "threshold", "quantity", "reached_at"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "customer",
+                    "metric_code",
+                    "kind",
+                    "value",
+                    "percent",
+                    "allowance",
+                    "trigger",
+                    "last_reached",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "0193b2d1-0000-7000-8000-00000000a001",
+                  "object": "usage_threshold",
+                  "customer": {
+                    "id": "0193b2c4-0000-7000-8000-000000000c01",
+                    "external_id": "acme-prod"
+                  },
+                  "metric_code": "llm_tokens",
+                  "kind": "percent",
+                  "value": null,
+                  "percent": "80",
+                  "allowance": null,
+                  "trigger": "800000",
+                  "last_reached": null,
+                  "created_at": "2026-12-12T14:03:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/idempotency_key_reused",
+                      "title": "Idempotency-Key was already used for a different request",
+                      "status": 422,
+                      "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listUsageThresholds",
+        "summary": "List the customer’s usage thresholds (v1.1)",
+        "tags": ["Usage"],
+        "description": "Requirements: FR-ALR-01.",
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "description": "The customer id (UUID) or `ext:{external_id}` (LLD 6 §1).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "ext:acme-prod"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every threshold of the customer (at most 20), oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "object": {
+                            "type": "string",
+                            "const": "usage_threshold"
+                          },
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "external_id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "external_id"],
+                            "additionalProperties": false
+                          },
+                          "metric_code": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["absolute", "percent"]
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "percent": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "allowance": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trigger": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_reached": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "period_start": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                                  },
+                                  "threshold": {
+                                    "type": "string",
+                                    "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                                  },
+                                  "reached_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                                  }
+                                },
+                                "required": ["period_start", "threshold", "quantity", "reached_at"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "object",
+                          "customer",
+                          "metric_code",
+                          "kind",
+                          "value",
+                          "percent",
+                          "allowance",
+                          "trigger",
+                          "last_reached",
+                          "created_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "null"
+                    }
+                  },
+                  "required": ["data", "next_cursor"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "0193b2d1-0000-7000-8000-00000000a001",
+                      "object": "usage_threshold",
+                      "customer": {
+                        "id": "0193b2c4-0000-7000-8000-000000000c01",
+                        "external_id": "acme-prod"
+                      },
+                      "metric_code": "llm_tokens",
+                      "kind": "percent",
+                      "value": null,
+                      "percent": "80",
+                      "allowance": null,
+                      "trigger": "800000",
+                      "last_reached": {
+                        "period_start": "2026-12-01T00:00:00.000Z",
+                        "threshold": "800000",
+                        "quantity": "812345",
+                        "reached_at": "2026-12-12T14:03:00.000Z"
+                      },
+                      "created_at": "2026-12-12T14:03:00.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customers/{customer}/usage-thresholds/{id}": {
+      "delete": {
+        "operationId": "deleteUsageThreshold",
+        "summary": "Delete a usage threshold and its record of when it fired (v1.1)",
+        "tags": ["Usage"],
+        "description": "Requirements: FR-ALR-01.",
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "description": "The customer id (UUID) or `ext:{external_id}` (LLD 6 §1).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "ext:acme-prod"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The usage threshold id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "example": "0193b2d1-0000-7000-8000-00000000a001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "object": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": ["id", "object", "deleted"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "0193b2d1-0000-7000-8000-00000000a001",
+                  "object": "usage_threshold",
+                  "deleted": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/metrics": {
       "post": {
         "operationId": "createMetric",
@@ -13842,7 +14798,7 @@
                   },
                   "event_types": {
                     "minItems": 1,
-                    "maxItems": 8,
+                    "maxItems": 9,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -13854,7 +14810,8 @@
                         "invoice.voided",
                         "credit_note.created",
                         "subscription.started",
-                        "subscription.terminated"
+                        "subscription.terminated",
+                        "usage.threshold_reached"
                       ]
                     }
                   }
@@ -14342,7 +15299,7 @@
                   },
                   "event_types": {
                     "minItems": 1,
-                    "maxItems": 8,
+                    "maxItems": 9,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -14354,7 +15311,8 @@
                         "invoice.voided",
                         "credit_note.created",
                         "subscription.started",
-                        "subscription.terminated"
+                        "subscription.terminated",
+                        "usage.threshold_reached"
                       ]
                     }
                   },

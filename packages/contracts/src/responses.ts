@@ -606,6 +606,28 @@ export const webhookEndpointListResponse = z.object({
   next_cursor: z.null(),
 });
 
+/** ADR-027. `trigger` is null when a percent threshold has no allowance to apply to. */
+export const usageThresholdResponse = z.object({
+  id: uuid,
+  object: z.literal('usage_threshold'),
+  customer: customerRef,
+  metric_code: z.string(),
+  kind: z.enum(['absolute', 'percent']),
+  value: decimal.nullable(),
+  percent: decimal.nullable(),
+  allowance: decimal.nullable(),
+  trigger: decimal.nullable(),
+  last_reached: z
+    .object({ period_start: iso, threshold: decimal, quantity: decimal, reached_at: iso })
+    .nullable(),
+  created_at: iso,
+});
+
+export const usageThresholdListResponse = z.object({
+  data: z.array(usageThresholdResponse),
+  next_cursor: z.null(),
+});
+
 export const deletedResponse = z.object({
   id: uuid,
   object: z.string(),

@@ -30,13 +30,16 @@ import { processPayloadSchema, processStripeEvent, reconcilePayments } from './s
 import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
 import type { StripeDeps } from './sync-customer.ts';
 import type { WorkerMetrics } from './metrics.ts';
+import { evaluateUsageThresholds } from './usage-thresholds.ts';
 
 /**
  * LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly; failing webhook
- * endpoints are checked hourly; Stripe payments are reconciled daily.
+ * endpoints are checked hourly; Stripe payments are reconciled daily. ADR-027: usage thresholds
+ * are measured every 5 minutes.
  */
 export const CRONTAB = [
   '*/5 * * * * schedule_period_closes ?max=1',
+  '*/5 * * * * evaluate_usage_thresholds ?max=1',
   '17 * * * * prune_idempotency_keys ?max=1',
   '23 * * * * disable_failing_endpoints ?max=1',
   // LLD 5 §A.5: daily at 03:00 UTC.
@@ -313,6 +316,12 @@ export function createTaskList(deps: TaskDeps): TaskList {
         { seen: report.seen, repaired: report.repaired.length },
         'payments reconciled',
       );
+    },
+    evaluate_usage_thresholds: async () => {
+      const report = await evaluateUsageThresholds(deps);
+      if (report.reached > 0 || report.failedTenants > 0) {
+        deps.logger.info(report, 'usage thresholds evaluated');
+      }
     },
     prune_idempotency_keys: async () => {
       const before = new Date(deps.clock.nowMs() - IDEMPOTENCY_WINDOW_HOURS * 3_600_000);

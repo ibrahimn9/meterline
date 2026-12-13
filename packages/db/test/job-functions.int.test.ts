@@ -5,7 +5,10 @@ import {
   addJobIfAbsent,
   countJobsByState,
   duePeriodCloses,
+  dueUsageThresholds,
+  listUsageThresholds,
   pruneIdempotencyKeys,
+  recordThresholdReached,
 } from '../src/index.ts';
 import { seedTenant } from './seed.ts';
 import type { SeededTenant } from './seed.ts';
@@ -120,6 +123,77 @@ describe('addJobIfAbsent', () => {
   });
 });
 
+describe('due_usage_thresholds (ADR-027)', () => {
+  const NOW = new Date('2026-12-15T00:00:00Z');
+  const PERIOD = new Date('2026-12-01T00:00:00Z');
+
+  it('lists thresholds not yet reached in the current period, and only those', async () => {
+    const due = await t.db.withSystemTx((tx) => dueUsageThresholds(tx, NOW));
+    expect(due.map((d) => d.tenantId).sort()).toEqual([a.tenantId, b.tenantId].sort());
+    const mine = due.find((d) => d.tenantId === a.tenantId);
+    expect(mine).toMatchObject({
+      customerId: a.customerId,
+      subscriptionId: a.subscriptionId,
+      periodStart: PERIOD,
+      periodEnd: new Date('2027-01-01T00:00:00Z'),
+    });
+
+    const reached = (thresholdId: string) =>
+      t.db.withTenantTx(a.tenantId, (tx) =>
+        recordThresholdReached(tx, a.tenantId, {
+          thresholdId,
+          subscriptionId: a.subscriptionId,
+          periodStart: PERIOD,
+          trigger: '1000',
+          quantity: '1000.5',
+          reachedAt: NOW,
+        }),
+      );
+    expect(await reached(mine?.thresholdId ?? '')).toBe(true);
+    // Once per period: the second record adds nothing, so no second webhook.
+    expect(await reached(mine?.thresholdId ?? '')).toBe(false);
+    const after = await t.db.withSystemTx((tx) => dueUsageThresholds(tx, NOW));
+    expect(after.map((d) => d.tenantId)).toEqual([b.tenantId]);
+
+    const [listed] = await t.db.withTenantTx(a.tenantId, (tx) =>
+      listUsageThresholds(tx, a.tenantId, a.customerId),
+    );
+    expect(listed?.lastReached).toEqual({
+      periodStart: PERIOD,
+      trigger: '1000.000000000000',
+      quantity: '1000.500000000000',
+      reachedAt: NOW,
+    });
+  });
+
+  it('skips terminated subscriptions and periods that have not started', async () => {
+    await t.admin.query(`UPDATE subscriptions SET status = 'terminated' WHERE id = $1`, [
+      b.subscriptionId,
+    ]);
+    expect(await t.db.withSystemTx((tx) => dueUsageThresholds(tx, NOW))).toEqual([]);
+    await t.admin.query(`UPDATE subscriptions SET status = 'active' WHERE id = $1`, [
+      b.subscriptionId,
+    ]);
+    const before = new Date('2026-11-30T23:59:59Z');
+    expect(await t.db.withSystemTx((tx) => dueUsageThresholds(tx, before))).toEqual([]);
+  });
+
+  it("cannot record a notification for another tenant's threshold", async () => {
+    const [theirs] = await t.db.withSystemTx((tx) => dueUsageThresholds(tx, NOW));
+    const recorded = await t.db.withTenantTx(a.tenantId, (tx) =>
+      recordThresholdReached(tx, a.tenantId, {
+        thresholdId: theirs?.thresholdId ?? '',
+        subscriptionId: a.subscriptionId,
+        periodStart: new Date('2027-05-01T00:00:00Z'),
+        trigger: '1',
+        quantity: '1',
+        reachedAt: NOW,
+      }),
+    );
+    expect(recorded).toBe(false);
+  });
+});
+
 describe('privileges (ADR-020)', () => {
   it('gives meterline_system no direct access to tenant tables', async () => {
     await expectPgError(
@@ -132,6 +206,11 @@ describe('privileges (ADR-020)', () => {
   it('does not let a tenant transaction call the cross-tenant functions', async () => {
     await expectPgError(
       t.db.withTenantTx(a.tenantId, (tx) => duePeriodCloses(tx, GRACE_OVER)),
+      '42501',
+      /permission denied/,
+    );
+    await expectPgError(
+      t.db.withTenantTx(a.tenantId, (tx) => dueUsageThresholds(tx, GRACE_OVER)),
       '42501',
       /permission denied/,
     );

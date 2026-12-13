@@ -166,6 +166,18 @@ export async function seedTenant(admin: pg.Client, prefix: string): Promise<Seed
     `INSERT INTO idempotency_keys (tenant_id, key, request_hash) VALUES ($1, 'k1', '\\x00')`,
     [t],
   );
+  const threshold = await one(
+    admin,
+    `INSERT INTO usage_thresholds (tenant_id, customer_id, metric_id, kind, value)
+     VALUES ($1, $2, $3, 'absolute', 1000) RETURNING id`,
+    [t, customerId, metric],
+  );
+  await admin.query(
+    `INSERT INTO usage_threshold_notifications
+       (tenant_id, threshold_id, subscription_id, period_start, trigger, quantity)
+     VALUES ($1, $2, $3, '2026-11-01T00:00:00Z', 1000, 1200)`,
+    [t, threshold, subscriptionId],
+  );
   return {
     tenantId: t,
     prefix,

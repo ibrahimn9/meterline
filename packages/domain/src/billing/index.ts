@@ -8,3 +8,5 @@ export type {
   LateUsageInput,
   UsageChargeInput,
 } from './invoice.ts';
+export { resolveThreshold, thresholdReached } from './thresholds.ts';
+export type { ResolvedThreshold, ThresholdRule } from './thresholds.ts';

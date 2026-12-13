@@ -211,3 +211,23 @@ export type {
   PaymentStatus,
   StripeEventRecord,
 } from './payments.ts';
+export {
+  countUsageThresholds,
+  deleteUsageThreshold,
+  dueUsageThresholds,
+  getUsageThreshold,
+  insertUsageThreshold,
+  listUsageThresholds,
+  MAX_THRESHOLDS_PER_CUSTOMER,
+  recordThresholdReached,
+  thresholdCharge,
+  thresholdsForEvaluation,
+} from './usage-thresholds.ts';
+export type {
+  DueThreshold,
+  NewUsageThreshold,
+  ThresholdForEvaluation,
+  ThresholdReached,
+  UsageThresholdKind,
+  UsageThresholdRecord,
+} from './usage-thresholds.ts';

@@ -6,7 +6,7 @@
  */
 import './json.ts';
 
-/** FR-WHK-02: the event types of v1. */
+/** FR-WHK-02: the event types of v1, and v1.1's usage.threshold_reached (ADR-027). */
 export const WEBHOOK_EVENT_TYPES = [
   'invoice.created',
   'invoice.finalized',
@@ -16,6 +16,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'credit_note.created',
   'subscription.started',
   'subscription.terminated',
+  'usage.threshold_reached',
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
@@ -120,6 +121,46 @@ export function subscriptionEvent(
       current_period_start: sub.currentPeriodStart.toISOString(),
       current_period_end: sub.currentPeriodEnd.toISOString(),
       terminated_at: sub.terminatedAt?.toISOString() ?? null,
+    },
+  };
+}
+
+export interface ThresholdEventSource {
+  thresholdId: string;
+  customerId: string;
+  customerExternalId: string;
+  metricCode: string;
+  kind: 'absolute' | 'percent';
+  percent: string | null;
+  /** The allowance the percentage applied to (explicit, or the plan's free units). */
+  allowance: string | null;
+  /** The quantity that counts as reached, and what was measured. Decimal strings. */
+  trigger: string;
+  quantity: string;
+  subscriptionId: string;
+  periodStart: Date;
+  periodEnd: Date;
+}
+
+/** ADR-027: sent once per threshold and subscription period. */
+export function thresholdReachedEvent(at: Date, source: ThresholdEventSource): WebhookEvent {
+  return {
+    type: 'usage.threshold_reached',
+    timestamp: at.toISOString(),
+    data: {
+      id: source.thresholdId,
+      object: 'usage_threshold',
+      customer_id: source.customerId,
+      customer_external_id: source.customerExternalId,
+      metric_code: source.metricCode,
+      kind: source.kind,
+      percent: source.percent,
+      allowance: source.allowance,
+      threshold: source.trigger,
+      quantity: source.quantity,
+      subscription_id: source.subscriptionId,
+      period_start: source.periodStart.toISOString(),
+      period_end: source.periodEnd.toISOString(),
     },
   };
 }

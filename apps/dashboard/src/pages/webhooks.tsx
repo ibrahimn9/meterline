@@ -40,6 +40,7 @@ const EVENT_TYPES: Record<WebhookEventType, string> = {
   'credit_note.created': 'A credit note was issued',
   'subscription.started': 'A subscription began',
   'subscription.terminated': 'A subscription ended',
+  'usage.threshold_reached': 'A customer crossed a usage threshold (once per period)',
 };
 const ALL_TYPES = Object.keys(EVENT_TYPES) as WebhookEventType[];
 const ENDPOINTS = ['webhook-endpoints'] as const;
