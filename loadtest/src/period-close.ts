@@ -109,30 +109,38 @@ const fromMs = Number(latest.rows[0]?.ms) + 1000;
 const toMs = fromMs + 10_000;
 
 const ch = createClickHouseClient(clickhouseConfig());
+/** Customers per INSERT: their ids travel as a query parameter, and HTTP form fields are capped. */
+const INSERT_CUSTOMERS = 1000;
 for (const bench of benches) {
-  // Customer by block of EVENTS_PER_CUSTOMER numbers, so each gets the same mix: 1 in 4 is tokens.
-  await ch.command({
-    query: `INSERT INTO events
-              (tenant_id, customer_id, code, timestamp, transaction_id, properties, received_at, source_partition, source_offset)
-            SELECT {tenant:UUID},
-                   {customers:Array(UUID)}[intDiv(number, {per:UInt64}) + 1],
-                   if(number % 4 = 0, 'tokens', 'api_calls'),
-                   fromUnixTimestamp64Milli(toInt64({from:Int64} + number % ({to:Int64} - {from:Int64}))),
-                   concat('close-', toString(number)),
-                   if(number % 4 = 0, concat('{"tokens":', toString(1 + number % 4000), '}'), '{}'),
-                   now64(3),
-                   0,
-                   number
-            FROM numbers({n:UInt64})`,
-    query_params: {
-      tenant: bench.tenantId,
-      customers: bench.customerIds,
-      per: EVENTS_PER_CUSTOMER,
-      from: fromMs,
-      to: toMs,
-      n: bench.customerIds.length * EVENTS_PER_CUSTOMER,
-    },
-  });
+  for (let first = 0; first < bench.customerIds.length; first += INSERT_CUSTOMERS) {
+    const customers = bench.customerIds.slice(first, first + INSERT_CUSTOMERS);
+    // Customer by block of EVENTS_PER_CUSTOMER numbers, so each gets the same mix: 1 in 4 is
+    // tokens. Numbers run on across chunks, so transaction ids stay unique in the tenant.
+    await ch.command({
+      query: `INSERT INTO events
+                (tenant_id, customer_id, code, timestamp, transaction_id, properties, received_at, source_partition, source_offset)
+              SELECT {tenant:UUID},
+                     {customers:Array(UUID)}[intDiv(number, {per:UInt64}) - {first:UInt64} + 1],
+                     if(number % 4 = 0, 'tokens', 'api_calls'),
+                     fromUnixTimestamp64Milli(toInt64({from:Int64} + number % ({to:Int64} - {from:Int64}))),
+                     concat('close-', toString(number)),
+                     if(number % 4 = 0, concat('{"tokens":', toString(1 + number % 4000), '}'), '{}'),
+                     now64(3),
+                     0,
+                     number
+              FROM numbers({offset:UInt64}, {n:UInt64})`,
+      query_params: {
+        tenant: bench.tenantId,
+        customers,
+        per: EVENTS_PER_CUSTOMER,
+        first,
+        from: fromMs,
+        to: toMs,
+        offset: first * EVENTS_PER_CUSTOMER,
+        n: customers.length * EVENTS_PER_CUSTOMER,
+      },
+    });
+  }
 }
 log(`usage loaded: ${String(SUBSCRIPTIONS * EVENTS_PER_CUSTOMER)} events`);
 
