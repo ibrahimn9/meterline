@@ -42,14 +42,17 @@ function windowParams(window: HourWindow): Record<string, unknown> {
 }
 
 /**
- * Stored events by the hour ingest accepted them. Copies of an event are identical (ADR-003), so
- * they share received_at and hence the hour: counting distinct transaction ids per hour is exact
- * without FINAL, which would merge the tenant's whole history before the time filter applies.
+ * Stored events by the hour ingest accepted them, as rows. The sink inserts only events the
+ * registry has just accepted, so a second row of an event exists only after a crash between the
+ * ClickHouse insert and the registry commit (ADR-003), until ClickHouse merges it. Distinct ids
+ * (uniqExact) were exact but held every id of the window in memory: 560 MB and 6.5 s on 14 M
+ * events, and they failed under the dashboard load test. FINAL would merge the tenant's whole
+ * history before the time filter applies.
  */
 export function compileAcceptedHourly(window: HourWindow): CompiledQuery {
   return {
     query: `SELECT toUnixTimestamp(toStartOfHour(received_at)) AS hour,
-       toString(uniqExact(transaction_id)) AS count
+       toString(count()) AS count
 FROM events
 WHERE tenant_id = {tenantId:UUID}
   AND received_at >= {from:DateTime64(3, 'UTC')}

@@ -17,6 +17,8 @@ let a: Tenant;
 let b: Tenant;
 /** Start of the current hour when the data was seeded; the tests run well within it or the next. */
 let thisHour: number;
+/** a-now-1 as stored: a crash copy is this very row sent again. */
+let stored: EventRow;
 
 interface Stats {
   range: string;
@@ -76,12 +78,12 @@ beforeAll(async () => {
   a = await api.tenant('INGA');
   b = await api.tenant('INGB');
   thisHour = Math.floor(Date.now() / HOUR) * HOUR;
+  stored = event(a.tenantId, 'a-now-1', thisHour);
   const threeHoursAgo = thisHour - 3 * HOUR + 1_000;
-  const copy = event(a.tenantId, 'a-now-1', thisHour);
   await insertEvents(
     api.ch.client,
     [
-      copy,
+      stored,
       event(a.tenantId, 'a-now-2', thisHour),
       event(a.tenantId, 'a-now-3', thisHour),
       event(a.tenantId, 'a-3h-1', threeHoursAgo),
@@ -91,9 +93,6 @@ beforeAll(async () => {
     ],
     `stats:${randomUUID()}`,
   );
-  // A physical copy under another insert token (ADR-003 failure row 3): counted once.
-  await insertEvents(api.ch.client, [copy], `stats:${randomUUID()}`);
-
   const rejection = (tenantId: string, reason: string, atMs: number, txn: string) => ({
     tenantId,
     rejectedAtMs: atMs,
@@ -146,6 +145,16 @@ describe('GET /v1/ingestion/stats (FR-UI-06)', () => {
     const s = await stats(b.adminKey);
     expect(s.totals).toEqual({ accepted: 1, duplicates: 1, rejected: 1 });
     expect(s.rejections_by_reason).toEqual([{ reason: 'invalid_schema', count: 1 }]);
+  });
+
+  // Rows are counted, not distinct ids (LLD 6, as built): a copy left by a sink crash between
+  // the ClickHouse insert and the registry commit, re-sent under another token (ADR-003 failure
+  // row 3), counts until ClickHouse merges it away. Last in the block: it restores the counts.
+  it('counts a crash copy until ClickHouse merges it', async () => {
+    await insertEvents(api.ch.client, [stored], `stats:${randomUUID()}`);
+    expect((await stats(a.adminKey)).totals.accepted).toBe(6);
+    await api.ch.client.command({ query: 'OPTIMIZE TABLE events FINAL' });
+    expect((await stats(a.adminKey)).totals.accepted).toBe(5);
   });
 
   it('reports the sink caught up, behind with its idle time, and behind without a watermark', async () => {
