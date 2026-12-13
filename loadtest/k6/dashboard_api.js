@@ -8,6 +8,17 @@ import { check, sleep } from 'k6';
 
 import { API_URL, fixture } from './common.js';
 
+const ENDPOINTS = [
+  'GET /v1/invoices/summary',
+  'GET /v1/ingestion/stats',
+  'GET /v1/invoices',
+  'GET /v1/customers',
+  'GET /v1/customers/{id}',
+  'GET /v1/customers/{id}/usage',
+  'GET /v1/customers/{id}/upcoming-invoice',
+  'GET /v1/invoices/{id}',
+];
+
 export const options = {
   scenarios: {
     dashboard: { executor: 'constant-vus', vus: 20, duration: __ENV.DURATION || '5m' },
@@ -15,6 +26,10 @@ export const options = {
   thresholds: {
     http_req_duration: ['p(95)<500'],
     http_req_failed: ['rate<0.001'],
+    // One per endpoint, so the summary shows which page data is slow.
+    ...Object.fromEntries(
+      ENDPOINTS.map((name) => [`http_req_duration{name:${name}}`, ['p(95)<500']]),
+    ),
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
