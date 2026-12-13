@@ -172,6 +172,31 @@ export async function seedTenant(admin: pg.Client, prefix: string): Promise<Seed
      VALUES ($1, $2, $3, 'absolute', 1000) RETURNING id`,
     [t, customerId, metric],
   );
+  const topUp = await one(
+    admin,
+    `INSERT INTO wallet_transactions (tenant_id, customer_id, kind, reason)
+     VALUES ($1, $2, 'top_up', 'seed') RETURNING id`,
+    [t, customerId],
+  );
+  // Granted and already expired, so a seeded wallet holds nothing (estimates stay as they were).
+  const lot = await one(
+    admin,
+    `INSERT INTO wallet_lots (tenant_id, customer_id, top_up_id, granted_cents, expires_at)
+     VALUES ($1, $2, $3, 1000, '2026-01-01T00:00:00Z') RETURNING id`,
+    [t, customerId, topUp],
+  );
+  const expiry = await one(
+    admin,
+    `INSERT INTO wallet_transactions (tenant_id, customer_id, kind)
+     VALUES ($1, $2, 'expiry') RETURNING id`,
+    [t, customerId],
+  );
+  await admin.query(
+    `INSERT INTO wallet_entries (tenant_id, transaction_id, lot_id, account, amount_cents)
+     VALUES ($1, $2, $3, 'grants', 1000), ($1, $2, $3, 'wallet', -1000),
+            ($1, $4, $3, 'wallet', 1000), ($1, $4, $3, 'expired', -1000)`,
+    [t, topUp, lot, expiry],
+  );
   await admin.query(
     `INSERT INTO usage_threshold_notifications
        (tenant_id, threshold_id, subscription_id, period_start, trigger, quantity)

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { insertEvents } from '@meterline/clickhouse';
+import { insertConsumption, insertTopUp, lockWallet } from '@meterline/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startApi } from './support.ts';
@@ -34,7 +35,7 @@ afterAll(async () => {
 });
 
 interface Line {
-  kind: 'base_fee' | 'usage' | 'adjustment';
+  kind: 'base_fee' | 'usage' | 'adjustment' | 'wallet_credit';
   cents: number;
   amountExact: string;
   usage?: { quantity: string; snapshot: { periodStart: string; seq: number; billed: string } };
@@ -228,6 +229,39 @@ describe('GET /v1/invoices/{id}/verification (FR-INV-11)', () => {
     ]);
     const body = await report(carried.id);
     expect(body.lines[1]).toMatchObject({ status: 'match', expected_amount_cents: -500 });
+  });
+
+  it('checks prepaid credits against the wallet ledger (ADR-028)', async () => {
+    const june = '2027-06-01T00:00:00.000Z';
+    const paidByWallet = await invoice(june, '2027-07-01T00:00:00.000Z', 400, [
+      { kind: 'base_fee', cents: 1000, amountExact: '10' },
+      { kind: 'wallet_credit', cents: -600, amountExact: '-6' },
+    ]);
+    const consume = (cents: bigint) =>
+      api.t.db.withTenantTx(a.tenantId, async (tx) => {
+        await lockWallet(tx, a.customerId);
+        const { lot } = await insertTopUp(tx, a.tenantId, {
+          customerId: a.customerId,
+          amountCents: 600n,
+          expiresAt: null,
+          reason: 'test',
+          at: new Date(june),
+        });
+        await insertConsumption(tx, a.tenantId, {
+          customerId: a.customerId,
+          invoiceId: paidByWallet.id,
+          draws: [{ lotId: lot.id, cents }],
+          at: new Date(june),
+        });
+      });
+    await consume(600n);
+    const body = await report(paidByWallet.id);
+    expect(body.matches).toBe(true);
+    expect(body.lines[1]).toMatchObject({
+      kind: 'wallet_credit',
+      status: 'match',
+      expected_amount_cents: -600,
+    });
   });
 
   it('flags an amount the pricing does not reproduce', async () => {

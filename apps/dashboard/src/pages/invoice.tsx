@@ -548,7 +548,7 @@ function Breakdown({ line }: { line: InvoiceLine }) {
           Exact {unitPrice(line.amount_exact)} → rounded half-even → {money(line.amount)}
         </td>
         <td className="num">
-          {line.kind === 'base_fee' ? null : (
+          {line.charge_id === null ? null : (
             <button
               type="button"
               className="link-btn"

@@ -16,6 +16,7 @@ import { loginSchema, signupSchema } from './auth.ts';
 import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 import { createUsageThresholdSchema } from './usage-thresholds.ts';
+import { createTopUpSchema } from './wallets.ts';
 import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
 import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
@@ -28,6 +29,9 @@ import {
   deletedResponse,
   usageThresholdListResponse,
   usageThresholdResponse,
+  walletResponse,
+  walletTopUpResponse,
+  walletTransactionListResponse,
   customerListResponse,
   customerReadResponse,
   customerResponse,
@@ -380,6 +384,24 @@ const THRESHOLD = {
   trigger: '800000',
   last_reached: null,
   created_at: T,
+};
+
+const WALLET_TX_ID = '0193b2d1-0000-7000-8000-00000000b001';
+const WALLET_LOT = {
+  id: '0193b2d1-0000-7000-8000-00000000b002',
+  granted_cents: 5000,
+  remaining_cents: 5000,
+  remaining: '50.00',
+  expires_at: '2027-06-30T23:59:59.000Z',
+  created_at: T,
+};
+const WALLET = {
+  object: 'wallet' as const,
+  customer: { id: '0193b2c4-0000-7000-8000-000000000c01', external_id: 'acme-prod' },
+  currency: 'EUR' as const,
+  balance_cents: 5000,
+  balance: '50.00',
+  lots: [WALLET_LOT],
 };
 
 const ENDPOINT_PARAM: Parameter = {
@@ -865,6 +887,110 @@ export const OPERATIONS: readonly Operation[] = [
       },
     },
     problems: ['not_found'],
+  },
+  {
+    method: 'post',
+    path: '/v1/customers/{customer}/wallet/top-ups',
+    operationId: 'createWalletTopUp',
+    summary: 'Grant prepaid credits to a customer, optionally expiring (v1.1)',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-WAL-01', 'BR-60'],
+    service: 'api',
+    idempotent: true,
+    parameters: [CUSTOMER_PARAM],
+    body: {
+      schema: createTopUpSchema,
+      example: {
+        amount_cents: 5000,
+        reason: 'Launch promotion',
+        expires_at: '2027-06-30T23:59:59Z',
+      },
+    },
+    responses: {
+      201: {
+        description:
+          'The top-up transaction and its lot. Credits are applied to invoice totals at period close, oldest lot first, before Stripe charges the rest (FR-WAL-02, ADR-028).',
+        schema: walletTopUpResponse,
+        example: {
+          id: WALLET_TX_ID,
+          object: 'wallet_transaction',
+          kind: 'top_up',
+          customer: WALLET.customer,
+          amount_cents: 5000,
+          amount: '50.00',
+          reason: 'Launch promotion',
+          lot: WALLET_LOT,
+          balance_cents: 5000,
+          created_at: T,
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'customer_archived',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}/wallet',
+    operationId: 'getWallet',
+    summary: 'Usable balance and the lots it is made of (v1.1)',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-WAL-01', 'BR-60', 'BR-62'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM],
+    responses: {
+      200: {
+        description:
+          'The balance is derived from the ledger entries of lots not expired now; it is never stored (BR-60).',
+        schema: walletResponse,
+        example: WALLET,
+      },
+    },
+    problems: ['not_found'],
+  },
+  {
+    method: 'get',
+    path: '/v1/customers/{customer}/wallet/transactions',
+    operationId: 'listWalletTransactions',
+    summary: 'The wallet ledger, newest first, with double-entry lines (v1.1)',
+    tag: 'Customers',
+    scope: 'admin',
+    requirements: ['FR-WAL-01', 'BR-60'],
+    service: 'api',
+    parameters: [CUSTOMER_PARAM, ...PAGE_PARAMS],
+    responses: {
+      200: {
+        description:
+          'Top-ups, consumptions by invoices, reversals by voids and expiries. The entries of each transaction sum to 0.',
+        schema: walletTransactionListResponse,
+        example: {
+          data: [
+            {
+              id: WALLET_TX_ID,
+              object: 'wallet_transaction',
+              kind: 'top_up',
+              amount_cents: 5000,
+              amount: '50.00',
+              invoice_id: null,
+              reason: 'Launch promotion',
+              entries: [
+                { lot_id: WALLET_LOT.id, account: 'grants', amount_cents: 5000 },
+                { lot_id: WALLET_LOT.id, account: 'wallet', amount_cents: -5000 },
+              ],
+              created_at: T,
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    },
+    problems: ['invalid_request', 'not_found'],
   },
   {
     method: 'post',

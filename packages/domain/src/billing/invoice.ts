@@ -101,6 +101,13 @@ export type InvoiceLineDraft =
       readonly amountExact: Decimal;
       readonly amountCents: Cents;
       readonly adjustsInvoiceId: string;
+    }
+  | {
+      /** Prepaid credits applied at close (ADR-028); negative. */
+      readonly kind: 'wallet_credit';
+      readonly description: string;
+      readonly amountExact: Decimal;
+      readonly amountCents: Cents;
     };
 
 export interface InvoiceDraft {

@@ -11,14 +11,17 @@ import {
   latestSnapshots,
   loadBillingPlan,
   previousPeriodInvoice,
+  walletLots,
 } from '@meterline/db';
 import type { BillingCharge, BillingPlan, Db, SubscriptionRecord } from '@meterline/db';
 import {
+  applyWalletCredit,
   assembleInvoice,
   decimal,
   decodeChargeConfig,
   price,
   toDecimalString,
+  usableBalance,
 } from '@meterline/domain';
 import type {
   BreakdownRow,
@@ -123,9 +126,10 @@ export async function estimateInvoice(
     const snapshots =
       previous === null ? null : await latestSnapshots(tx, tenantId, sub.id, previous.periodStart);
     const carried = await carriedCredits(tx, tenantId, sub.id);
-    return { plan, previous, previousPlan, snapshots, carried };
+    const lots = await walletLots(tx, tenantId, sub.customerId);
+    return { plan, previous, previousPlan, snapshots, carried, lots };
   });
-  const { plan, previous, previousPlan, snapshots, carried } = loaded;
+  const { plan, previous, previousPlan, snapshots, carried, lots } = loaded;
   if (!plan || !previousPlan) throw new Error(`plan version of subscription ${sub.id} not found`);
 
   const usage = [];
@@ -152,7 +156,7 @@ export async function estimateInvoice(
       });
     }
   }
-  const draft = assembleInvoice({
+  const assembled = assembleInvoice({
     period,
     anchorDay: sub.anchorDay,
     planName: plan.planName,
@@ -165,6 +169,17 @@ export async function estimateInvoice(
       amountCents: c.remainderCents,
     })),
   });
+  // ADR-028: the credit the wallet would give if the period closed now.
+  const balance = usableBalance(
+    lots.map((lot) => ({
+      id: lot.id,
+      remainingCents: lot.remainingCents,
+      createdAt: lot.createdAt.getTime(),
+      expiresAt: lot.expiresAt?.getTime() ?? null,
+    })),
+    nowMs,
+  );
+  const { draft } = applyWalletCredit(assembled, balance);
   return { plan, draft, period, usageTo };
 }
 
@@ -275,6 +290,19 @@ export function renderDraftLine(
         breakdown: [],
         adjusts_period_start: null,
         adjusts_invoice_id: line.adjustsInvoiceId,
+      };
+    case 'wallet_credit':
+      return {
+        ...common,
+        kind: 'wallet_credit' as const,
+        charge_id: null,
+        metric_version: null,
+        quantity: null,
+        free_units: null,
+        billable_quantity: null,
+        breakdown: [],
+        adjusts_period_start: null,
+        adjusts_invoice_id: null,
       };
   }
 }

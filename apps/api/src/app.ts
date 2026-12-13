@@ -25,6 +25,7 @@ import { SubscriptionsController } from './subscriptions/subscriptions.ts';
 import { UsageController } from './usage/usage.ts';
 import { PeriodUsageController } from './usage/period-usage-controller.ts';
 import { UsageThresholdsController } from './usage/usage-thresholds.ts';
+import { WalletsController } from './wallets/wallets.ts';
 import { WebhookDeliveriesController } from './webhooks/deliveries.ts';
 import { WebhookEndpointsController } from './webhooks/endpoints.ts';
 import { principalOf } from './http/context.ts';
@@ -123,6 +124,7 @@ export const API_CONTROLLERS = [
   UsageController,
   PeriodUsageController,
   UsageThresholdsController,
+  WalletsController,
   InvoicesController,
   WebhookEndpointsController,
   WebhookDeliveriesController,

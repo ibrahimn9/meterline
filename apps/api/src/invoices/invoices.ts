@@ -16,6 +16,7 @@ import {
 import {
   allocateCreditNoteNumber,
   cancelJob,
+  reverseConsumption,
   createCreditNote,
   findCustomer,
   getCustomer,
@@ -401,6 +402,8 @@ export class InvoicesController {
       const at = new Date(this.wired.clock.nowMs());
       await voidInvoice(tx, tenantId, before.id, { reason, at });
       await cancelJob(tx, `charge:${before.id}`);
+      // ADR-028: credits the close applied go back to their lots, original expiry kept.
+      const returned = await reverseConsumption(tx, tenantId, before.id, at);
       const event = invoiceEvent('invoice.voided', at, eventSource(before, 'voided'));
       await emitEvent(tx, tenantId, event);
       await this.audit(
@@ -409,7 +412,11 @@ export class InvoicesController {
         'invoice.voided',
         { type: 'invoice', id: before.id },
         { status: before.status },
-        { status: 'voided', reason },
+        {
+          status: 'voided',
+          reason,
+          ...(returned > 0n ? { wallet_credit_returned_cents: returned.toString() } : {}),
+        },
       );
       const after = await getInvoice(tx, tenantId, before.id);
       if (after === null) throw invoiceNotFound(id);

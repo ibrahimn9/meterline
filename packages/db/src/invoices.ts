@@ -139,7 +139,7 @@ export async function listInvoices(
 export interface InvoiceLineRecord {
   id: string;
   position: number;
-  kind: 'base_fee' | 'usage' | 'adjustment';
+  kind: 'base_fee' | 'usage' | 'adjustment' | 'wallet_credit';
   description: string;
   chargeId: string | null;
   metricVersionId: string | null;

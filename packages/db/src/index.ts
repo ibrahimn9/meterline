@@ -231,3 +231,22 @@ export type {
   UsageThresholdKind,
   UsageThresholdRecord,
 } from './usage-thresholds.ts';
+export {
+  dueWalletExpiries,
+  expireLot,
+  insertConsumption,
+  insertTopUp,
+  listWalletTransactions,
+  lockWallet,
+  reverseConsumption,
+  walletConsumptionOf,
+  walletLots,
+} from './wallets.ts';
+export type {
+  DueExpiry,
+  WalletAccount,
+  WalletEntryRecord,
+  WalletLotRecord,
+  WalletTransactionKind,
+  WalletTransactionRecord,
+} from './wallets.ts';

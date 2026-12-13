@@ -119,3 +119,5 @@ export type { CreateCreditNoteRequest } from './invoices.ts';
 export * as responses from './responses.ts';
 export { createUsageThresholdSchema } from './usage-thresholds.ts';
 export type { CreateUsageThresholdRequest } from './usage-thresholds.ts';
+export { createTopUpSchema, WALLET_LIMITS } from './wallets.ts';
+export type { CreateTopUpRequest } from './wallets.ts';

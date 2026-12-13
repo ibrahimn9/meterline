@@ -14,15 +14,18 @@ import {
   finalizeInvoice,
   findPeriodInvoice,
   getSubscription,
+  insertConsumption,
   insertDraftInvoice,
   latestSnapshots,
   loadBillingPlan,
   lockPeriodClose,
+  lockWallet,
   previousPeriodInvoice,
   readWatermarks,
   recordAudit,
   tenantBillingSettings,
   updateSubscription,
+  walletLots,
 } from '@meterline/db';
 import type {
   BilledSnapshot,
@@ -35,6 +38,9 @@ import type {
   Tx,
 } from '@meterline/db';
 import {
+  allocateCredits,
+  applyWalletCredit,
+  usableBalance,
   assembleInvoice,
   decimal,
   decodeChargeConfig,
@@ -429,6 +435,21 @@ export function lineRow(
         adjustsInvoiceId: line.adjustsInvoiceId,
         snapshot: null,
       };
+    case 'wallet_credit':
+      // ADR-028: the consumption transaction of this invoice holds the lots it came from.
+      return {
+        ...base,
+        kind: 'wallet_credit',
+        chargeId: null,
+        metricVersionId: null,
+        quantity: null,
+        freeUnits: null,
+        billableQuantity: null,
+        breakdown: [],
+        adjustsPeriodStart: null,
+        adjustsInvoiceId: null,
+        snapshot: null,
+      };
   }
 }
 
@@ -482,8 +503,24 @@ async function persist(
   totalCents: bigint;
   final: boolean;
 }> {
-  const { draft, plan } = priced;
+  const { plan } = priced;
   const periodStart = new Date(period.start);
+  // FR-WAL-02 (ADR-028): prepaid credits pay what they can, read under the wallet lock so two
+  // writers never spend the same credit.
+  let draft = priced.draft;
+  let draws: { lotId: string; cents: bigint }[] = [];
+  if (draft.totalCents > 0n) {
+    await lockWallet(tx, sub.customerId);
+    const lots = (await walletLots(tx, tenantId, sub.customerId)).map((lot) => ({
+      id: lot.id,
+      remainingCents: lot.remainingCents,
+      createdAt: lot.createdAt.getTime(),
+      expiresAt: lot.expiresAt?.getTime() ?? null,
+    }));
+    const applied = applyWalletCredit(draft, usableBalance(lots, closedAt.getTime()));
+    draft = applied.draft;
+    draws = allocateCredits(lots, applied.appliedCents, closedAt.getTime());
+  }
   const invoiceId = await insertDraftInvoice(tx, tenantId, {
     subscriptionId: sub.id,
     customerId: sub.customerId,
@@ -494,6 +531,12 @@ async function persist(
     subtotalCents: draft.subtotalCents,
     totalCents: draft.totalCents,
     lines: draft.lines.map((line) => lineRow(line, periodStart, priced.lateSnapshots)),
+  });
+  await insertConsumption(tx, tenantId, {
+    customerId: sub.customerId,
+    invoiceId,
+    draws,
+    at: closedAt,
   });
   const number = await allocateInvoiceNumber(tx, {
     tenantId,

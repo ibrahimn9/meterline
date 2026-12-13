@@ -288,7 +288,8 @@ const lineBreakdownRow = z.union([
 export const invoiceLineResponse = z.object({
   id: uuid,
   position: z.int(),
-  kind: z.enum(['base_fee', 'usage', 'adjustment']),
+  /** `wallet_credit`: prepaid credits applied at close (v1.1, ADR-028), negative. */
+  kind: z.enum(['base_fee', 'usage', 'adjustment', 'wallet_credit']),
   description: z.string(),
   charge_id: uuid.nullable(),
   metric_version: z.int().nullable(),
@@ -373,7 +374,7 @@ export const invoiceVerificationResponse = z.object({
     z.object({
       line_id: uuid,
       position: z.int(),
-      kind: z.enum(['base_fee', 'usage', 'adjustment']),
+      kind: z.enum(['base_fee', 'usage', 'adjustment', 'wallet_credit']),
       status: z.enum(['match', 'explained', 'pending', 'mismatch']),
       stored_amount_cents: cents,
       expected_amount_cents: cents.nullable(),
@@ -626,6 +627,65 @@ export const usageThresholdResponse = z.object({
 export const usageThresholdListResponse = z.object({
   data: z.array(usageThresholdResponse),
   next_cursor: z.null(),
+});
+
+/** A lot: one top-up and what is left of it (ADR-028). */
+const walletLot = z.object({
+  id: uuid,
+  granted_cents: cents,
+  remaining_cents: cents,
+  remaining: money,
+  expires_at: iso.nullable(),
+  created_at: iso,
+});
+
+/** `balance_cents` counts lots not expired now; expired lots leave through an expiry (BR-62). */
+export const walletResponse = z.object({
+  object: z.literal('wallet'),
+  customer: customerRef,
+  currency: z.literal('EUR'),
+  balance_cents: cents,
+  balance: money,
+  /** Lots with credit left, oldest first: the order they are spent in. */
+  lots: z.array(walletLot),
+});
+
+export const walletTopUpResponse = z.object({
+  id: uuid,
+  object: z.literal('wallet_transaction'),
+  kind: z.literal('top_up'),
+  customer: customerRef,
+  amount_cents: cents,
+  amount: money,
+  reason: z.string(),
+  lot: walletLot,
+  balance_cents: cents,
+  created_at: iso,
+});
+
+export const walletTransactionResponse = z.object({
+  id: uuid,
+  object: z.literal('wallet_transaction'),
+  kind: z.enum(['top_up', 'consumption', 'reversal', 'expiry']),
+  /** The effect on the wallet: positive for top-ups and reversals, negative otherwise. */
+  amount_cents: cents,
+  amount: money,
+  invoice_id: uuid.nullable(),
+  reason: z.string().nullable(),
+  /** Double entry (BR-60): debits positive, credits negative, summing to 0. */
+  entries: z.array(
+    z.object({
+      lot_id: uuid,
+      account: z.enum(['wallet', 'grants', 'invoices', 'expired']),
+      amount_cents: cents,
+    }),
+  ),
+  created_at: iso,
+});
+
+export const walletTransactionListResponse = z.object({
+  data: z.array(walletTransactionResponse),
+  next_cursor: z.string().nullable(),
 });
 
 export const deletedResponse = z.object({

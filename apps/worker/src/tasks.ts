@@ -31,17 +31,19 @@ import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
 import type { StripeDeps } from './sync-customer.ts';
 import type { WorkerMetrics } from './metrics.ts';
 import { evaluateUsageThresholds } from './usage-thresholds.ts';
+import { expireWalletCredits } from './wallets.ts';
 
 /**
  * LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly; failing webhook
  * endpoints are checked hourly; Stripe payments are reconciled daily. ADR-027: usage thresholds
- * are measured every 5 minutes.
+ * are measured every 5 minutes. ADR-028: expired wallet credits are removed hourly.
  */
 export const CRONTAB = [
   '*/5 * * * * schedule_period_closes ?max=1',
   '*/5 * * * * evaluate_usage_thresholds ?max=1',
   '17 * * * * prune_idempotency_keys ?max=1',
   '23 * * * * disable_failing_endpoints ?max=1',
+  '41 * * * * expire_wallet_credits ?max=1',
   // LLD 5 §A.5: daily at 03:00 UTC.
   '0 3 * * * reconcile_payments ?max=3',
 ].join('\n');
@@ -321,6 +323,15 @@ export function createTaskList(deps: TaskDeps): TaskList {
       const report = await evaluateUsageThresholds(deps);
       if (report.reached > 0 || report.failedTenants > 0) {
         deps.logger.info(report, 'usage thresholds evaluated');
+      }
+    },
+    expire_wallet_credits: async () => {
+      const report = await expireWalletCredits(deps);
+      if (report.expiredLots > 0 || report.failed > 0) {
+        deps.logger.info(
+          { ...report, expiredCents: report.expiredCents.toString() },
+          'wallet credits expired',
+        );
       }
     },
     prune_idempotency_keys: async () => {

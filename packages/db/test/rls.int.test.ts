@@ -38,6 +38,8 @@ const EXTRA_POLICIES = new Map([
   ['webhook_attempts', 'meterline_jobs to meterline_jobs'],
   ['usage_thresholds', 'meterline_jobs to meterline_jobs'],
   ['usage_threshold_notifications', 'meterline_jobs to meterline_jobs'],
+  ['wallet_lots', 'meterline_jobs to meterline_jobs'],
+  ['wallet_entries', 'meterline_jobs to meterline_jobs'],
 ]);
 
 async function countAs(tx: Tx, table: string): Promise<number> {
@@ -47,7 +49,7 @@ async function countAs(tx: Tx, table: string): Promise<number> {
 
 describe('row-level security catalog (ADR-009)', () => {
   it('covers every tenant-owned table with an enabled, forced tenant_isolation policy', async () => {
-    expect(tables.length).toBe(27);
+    expect(tables.length).toBe(30);
     const { rows } = await t.admin.query<{
       table: string;
       enabled: boolean;

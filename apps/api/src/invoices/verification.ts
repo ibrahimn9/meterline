@@ -17,6 +17,7 @@ import {
   loadBillingPlan,
   subscriptionInvoices,
   subscriptionSnapshots,
+  walletConsumptionOf,
 } from '@meterline/db';
 import type {
   BillingCharge,
@@ -71,6 +72,8 @@ export interface VerificationData {
   plans: ReadonlyMap<string, BillingPlan>;
   invoices: readonly SubscriptionInvoice[];
   snapshots: readonly SnapshotRecord[];
+  /** Credits the invoice's consumption transaction took from the wallet (ADR-028). */
+  walletConsumedCents: Cents;
 }
 
 /** What to aggregate for one line: its charge's metric over the period it bills. */
@@ -192,6 +195,20 @@ export function verify(
       };
     }
 
+    if (line.kind === 'wallet_credit') {
+      // ADR-028: the line is what the close took from the wallet, entry by entry.
+      const expected = -data.walletConsumedCents;
+      return {
+        ...base,
+        status: expected === line.amountCents ? 'match' : 'mismatch',
+        expectedAmountCents: expected,
+        billedQuantity: null,
+        currentQuantity: null,
+        explainedBy: null,
+        detail: 'prepaid credits taken from the wallet ledger (ADR-028)',
+      };
+    }
+
     if (line.chargeId === null) {
       // BR-57: credit carried from an earlier invoice's negative subtotal.
       const source = data.invoices.find((i) => i.id === line.adjustsInvoiceId);
@@ -286,7 +303,16 @@ export async function verifyInvoice(
       const plan = await loadBillingPlan(tx, tenantId, id);
       if (plan !== null) plans.set(id, plan);
     }
-    return { invoice, lines, anchorDay: subscription.anchorDay, plans, invoices, snapshots };
+    const walletConsumedCents = await walletConsumptionOf(tx, tenantId, invoice.id);
+    return {
+      invoice,
+      lines,
+      anchorDay: subscription.anchorDay,
+      plans,
+      invoices,
+      snapshots,
+      walletConsumedCents,
+    };
   });
   if (data === null) return null;
   const quantities = new Map<string, Decimal>();
