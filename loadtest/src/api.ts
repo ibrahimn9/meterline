@@ -34,6 +34,17 @@ export async function call(
   };
 }
 
+/**
+ * Invoice prefixes are unique across tenants and 2–8 of A–Z0–9 (LLD 1, tenants): a random suffix
+ * lets every run sign up afresh.
+ */
+function uniquePrefix(base: string): string {
+  const room = 8 - base.length;
+  if (room < 2) throw new Error(`invoice prefix base ${base} leaves no room for a suffix`);
+  const suffix = randomUUID().replaceAll('-', '').slice(0, room).toUpperCase();
+  return `${base}${suffix}`;
+}
+
 /** Sign up, then make one admin and one ingest key with the session (keys are session-only). */
 export async function workspace(name: string, prefix: string): Promise<Workspace> {
   const run = Date.now().toString(36);
@@ -43,7 +54,7 @@ export async function workspace(name: string, prefix: string): Promise<Workspace
       company_name: `${name} ${run}`,
       email: `loadtest-${prefix.toLowerCase()}-${run}@example.test`,
       password: `load-test-${randomUUID()}`,
-      invoice_prefix: prefix,
+      invoice_prefix: uniquePrefix(prefix),
     },
   });
   const signed = signup.body as { tenant: { id: string }; csrf_token: string };

@@ -36,7 +36,9 @@ const TENANTS = Number(args.tenants);
 const EVENTS_PER_CUSTOMER = Number(args['events-per-customer']);
 const TIMEOUT_MS = Number(args['timeout-min']) * 60_000;
 const SAMPLE = Number(args.sample);
-if (!Number.isInteger(TENANTS) || TENANTS < 1) throw new Error('--tenants must be ≥ 1');
+if (!Number.isInteger(TENANTS) || TENANTS < 1 || TENANTS > 99) {
+  throw new Error('--tenants must be 1 to 99');
+}
 if (!Number.isInteger(SUBSCRIPTIONS) || SUBSCRIPTIONS % TENANTS !== 0) {
   throw new Error('--subscriptions must be a multiple of --tenants');
 }
@@ -61,7 +63,7 @@ const operator = operatorClient();
 await operator.connect();
 
 async function seedTenant(index: number): Promise<Bench> {
-  const ws = await workspace(`Close bench ${String(index)}`, `CLOSE${String(index)}`);
+  const ws = await workspace(`Close bench ${String(index)}`, `C${String(index)}`);
   await createPlan(ws);
   const { rows } = await operator.query<{ id: string }>(
     `INSERT INTO customers (tenant_id, external_id, name)
