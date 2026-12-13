@@ -116,6 +116,20 @@ describe('authentication and errors (LLD 6 §1)', () => {
     expect(res.json()).toMatchObject({ code: 'not_found' });
   });
 
+  it('times requests by route template, never by raw path (NFR-OBS-01)', async () => {
+    const id = randomUUID();
+    expect((await get(`/v1/customers/${id}`, a.adminKey)).statusCode).toBe(404);
+    expect((await get(`/v1/no-route-${id}`, a.adminKey)).statusCode).toBe(404);
+    const text = await api.registry.metrics();
+    expect(text).toMatch(
+      /^api_request_duration_seconds_count\{method="GET",route="\/v1\/customers\/:customer",status="404"\} [1-9]/m,
+    );
+    expect(text).toMatch(
+      /^api_request_duration_seconds_count\{method="GET",route="unmatched",status="404"\} [1-9]/m,
+    );
+    expect(text).not.toContain(id);
+  });
+
   it('refuses a transaction_id longer than 128 characters with 400, accepts 128', async () => {
     const res = await get(`/v1/events/${'x'.repeat(129)}`, a.adminKey);
     expect(res.statusCode).toBe(400);

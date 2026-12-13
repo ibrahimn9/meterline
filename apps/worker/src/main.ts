@@ -1,12 +1,19 @@
 import { createClickHouseClient } from '@meterline/clickhouse';
-import { createDb } from '@meterline/db';
+import { countJobsByState, createDb } from '@meterline/db';
 import { connectOffsetReader } from '@meterline/log';
-import { createLogger, envSchema, loadEnv } from '@meterline/observability';
+import {
+  createLogger,
+  createMetricsServer,
+  createProcessRegistry,
+  envSchema,
+  loadEnv,
+} from '@meterline/observability';
 import { connectRedis, createCustomerCache } from '@meterline/redis';
 import { createStripeGateway } from '@meterline/stripe';
 import { createSecretBox, createWebhookClient } from '@meterline/webhooks';
 
 import { createHealthServer } from './health.ts';
+import { createWorkerMetrics } from './metrics.ts';
 import { startWorker } from './runner.ts';
 
 const env = loadEnv(
@@ -23,6 +30,7 @@ const env = loadEnv(
     'APP_MASTER_KEY',
     'STRIPE_SECRET_KEY',
     'PORT',
+    'METRICS_PORT',
     'LOG_LEVEL',
   ),
 );
@@ -56,8 +64,17 @@ const redis = await connectRedis({
 // LLD 5 §B.5: every webhook goes through the egress proxy; there is no direct mode.
 const webhookClient = createWebhookClient({ proxyUrl: env.SMOKESCREEN_URL });
 
+const registry = createProcessRegistry();
+const metrics = createWorkerMetrics(
+  registry,
+  () => db.withSystemTx((tx) => countJobsByState(tx)),
+  (error) => {
+    logger.warn({ err: error }, 'could not count jobs for metrics');
+  },
+);
 const runner = await startWorker(
   {
+    metrics,
     db,
     clickhouse,
     offsets,
@@ -76,10 +93,17 @@ const runner = await startWorker(
 const health = createHealthServer(() => db.ping().then(() => true));
 health.listen(env.PORT);
 logger.info({ port: env.PORT }, 'worker running');
+const metricsServer =
+  env.METRICS_PORT === undefined
+    ? undefined
+    : createMetricsServer(registry, (error) => {
+        logger.warn({ err: error }, 'metrics collection failed');
+      }).listen(env.METRICS_PORT);
 
 /** Tech spec §5: let running jobs finish, then close connections. */
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
+  metricsServer?.close();
   await runner.stop();
   webhookClient.close();
   await new Promise<void>((resolve) =>

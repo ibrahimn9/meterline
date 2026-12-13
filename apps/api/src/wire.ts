@@ -6,6 +6,7 @@ import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { OffsetReader } from '@meterline/log';
+import { Registry } from '@meterline/observability';
 import type { Logger } from '@meterline/observability';
 import type { StripeGateway } from '@meterline/stripe';
 import { createSecretBox, systemLookup } from '@meterline/webhooks';
@@ -34,6 +35,8 @@ import { createSessionAuthenticator } from './auth/sessions.ts';
 import type { SessionAuthenticator } from './auth/sessions.ts';
 import { createEventLookup } from './events/event-lookup.ts';
 import type { EventLookup } from './events/event-lookup.ts';
+import { createApiMetrics } from './http/request-metrics.ts';
+import type { ApiMetrics } from './http/request-metrics.ts';
 
 export interface ApiParts {
   db: Db;
@@ -54,6 +57,8 @@ export interface ApiParts {
   stripeWebhookSecret: string;
   /** PUBLIC_APP_URL: where Stripe's hosted pages send the customer back. */
   publicAppUrl: string;
+  /** Where the request metrics are registered; main.ts serves it on METRICS_PORT. */
+  registry?: Registry;
 }
 
 /** LLD 6 §1: 50 req/s per tenant; a burst of one second's worth. */
@@ -99,6 +104,8 @@ export interface WiredApi {
    */
   liveMode: boolean;
   logger: Logger;
+  registry: Registry;
+  metrics: ApiMetrics;
   /** Rejects unless PostgreSQL, ClickHouse, Redis and Redpanda all answer (tech spec §5). */
   ready: () => Promise<void>;
 }
@@ -172,6 +179,7 @@ export function wireApi(parts: ApiParts): WiredApi {
     },
   });
   const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
+  const registry = parts.registry ?? new Registry();
   return {
     authenticator,
     sessions: createSessionAuthenticator({ db, clock }),
@@ -193,6 +201,8 @@ export function wireApi(parts: ApiParts): WiredApi {
     publicAppUrl: parts.publicAppUrl.replace(/\/+$/, ''),
     liveMode: false,
     logger,
+    registry,
+    metrics: createApiMetrics(registry),
     ready: async () => {
       await Promise.all([
         db.ping(),

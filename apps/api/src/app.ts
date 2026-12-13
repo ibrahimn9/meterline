@@ -29,6 +29,7 @@ import { WebhookEndpointsController } from './webhooks/endpoints.ts';
 import { principalOf } from './http/context.ts';
 import { AdminGuard, WIRED } from './http/guard.ts';
 import { ApiProblem, ProblemFilter } from './http/problem.ts';
+import { routeOf } from './http/request-metrics.ts';
 import type { WiredApi } from './wire.ts';
 
 // Constructor parameters carry explicit @Inject tokens, so dependency injection never relies on
@@ -150,6 +151,19 @@ export async function createApiApp(wired: WiredApi): Promise<INestApplication> {
     options,
   );
   app.useGlobalFilters(new ProblemFilter(wired.logger));
+  // Every request, matched or not; the route template is known once the router has run.
+  app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const started = performance.now();
+    res.once('finish', () => {
+      wired.metrics.request(
+        req.method ?? 'UNKNOWN',
+        routeOf(req),
+        res.statusCode,
+        (performance.now() - started) / 1000,
+      );
+    });
+    next();
+  });
   await app.init();
   return app;
 }

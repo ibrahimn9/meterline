@@ -6,6 +6,7 @@ import { createTestDatabase, seedTenant } from '@meterline/db/testing';
 import type { SeededTenant, TestDatabase } from '@meterline/db/testing';
 import { connectOffsetReader, connectProducer } from '@meterline/log';
 import type { LogProducer, OffsetReader } from '@meterline/log';
+import type { Registry } from '@meterline/observability';
 import { brokers, createTopic, silentLogger } from '@meterline/log/testing';
 import { connectRedis } from '@meterline/redis';
 import { createFakeStripe } from '@meterline/stripe/testing';
@@ -76,6 +77,8 @@ export interface ApiHarness {
   topic: string;
   /** The in-memory Stripe the api talks to (ADR-023). */
   stripe: FakeStripe;
+  /** The api's metrics registry (NFR-OBS-01). */
+  registry: Registry;
   /** Signs up a new tenant through the API and returns its session. */
   signup(company?: string): Promise<SignedIn>;
   /** A seeded tenant with an admin key; `prefix` must be unique per harness. */
@@ -160,22 +163,21 @@ export async function startApi(): Promise<ApiHarness> {
     });
     cleanups.push(() => producer.disconnect());
     const stripe = createFakeStripe();
-    const app = await createApiApp(
-      wireApi({
-        db: t.db,
-        clickhouse: ch.client,
-        redis,
-        offsets,
-        logger: silentLogger,
-        clock: { nowMs: () => Date.now() },
-        eventsTopic: topic,
-        masterKey: MASTER_KEY,
-        lookupHost: testLookup,
-        stripe,
-        stripeWebhookSecret: STRIPE_WEBHOOK_SECRET,
-        publicAppUrl: `${PUBLIC_APP_URL}/`,
-      }),
-    );
+    const wired = wireApi({
+      db: t.db,
+      clickhouse: ch.client,
+      redis,
+      offsets,
+      logger: silentLogger,
+      clock: { nowMs: () => Date.now() },
+      eventsTopic: topic,
+      masterKey: MASTER_KEY,
+      lookupHost: testLookup,
+      stripe,
+      stripeWebhookSecret: STRIPE_WEBHOOK_SECRET,
+      publicAppUrl: `${PUBLIC_APP_URL}/`,
+    });
+    const app = await createApiApp(wired);
     cleanups.push(() => app.close());
 
     const addKey = async (tenantId: string, scope: 'admin' | 'ingest', token: string) => {
@@ -194,6 +196,7 @@ export async function startApi(): Promise<ApiHarness> {
       app,
       topic,
       stripe,
+      registry: wired.registry,
       addKey,
       secretBox: createSecretBox(MASTER_KEY),
       async signup(company = 'Signed Up Ltd') {

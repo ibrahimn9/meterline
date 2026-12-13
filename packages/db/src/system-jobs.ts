@@ -94,3 +94,28 @@ export async function addJobIfAbsent(tx: Tx, job: SystemJob): Promise<void> {
     ],
   );
 }
+
+export interface JobStateCount {
+  task: string;
+  /** running: locked by a worker; failed: out of attempts; queued: waiting to run (or retry). */
+  state: 'queued' | 'running' | 'failed';
+  count: number;
+}
+
+/**
+ * Jobs per task and state, for the worker's metrics (tech spec §9 "close jobs pending/running/
+ * failed"). Reads graphile-worker's public `jobs` view; meterline_system has every row (ADR-020).
+ */
+export async function countJobsByState(tx: Tx): Promise<JobStateCount[]> {
+  const { rows } = await tx.query<{ task: string; state: JobStateCount['state']; count: number }>(
+    `SELECT task_identifier AS task,
+            CASE WHEN locked_at IS NOT NULL THEN 'running'
+                 WHEN attempts >= max_attempts THEN 'failed'
+                 ELSE 'queued' END AS state,
+            count(*)::int AS count
+       FROM graphile_worker.jobs
+      GROUP BY 1, 2
+      ORDER BY 1, 2`,
+  );
+  return rows;
+}

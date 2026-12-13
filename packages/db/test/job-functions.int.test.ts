@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   dueActivations,
   addJobIfAbsent,
+  countJobsByState,
   duePeriodCloses,
   pruneIdempotencyKeys,
 } from '../src/index.ts';
@@ -139,5 +140,31 @@ describe('privileges (ADR-020)', () => {
       '42501',
       /permission denied/,
     );
+  });
+});
+
+describe('countJobsByState (NFR-OBS-01)', () => {
+  it('counts jobs per task as queued, running or failed', async () => {
+    const key = (n: string) => `${a.tenantId}:metrics:${n}`;
+    await t.db.withSystemTx(async (tx) => {
+      for (const n of ['q1', 'q2', 'run', 'dead']) {
+        await addJobIfAbsent(tx, { task: 'metrics_probe', payload: {}, jobKey: key(n) });
+      }
+    });
+    // One locked by a worker, one out of attempts, as graphile-worker leaves them.
+    await t.admin.query(
+      `UPDATE graphile_worker._private_jobs SET locked_at = now(), locked_by = 'w1' WHERE key = $1`,
+      [key('run')],
+    );
+    await t.admin.query(
+      `UPDATE graphile_worker._private_jobs SET attempts = max_attempts WHERE key = $1`,
+      [key('dead')],
+    );
+    const counts = await t.db.withSystemTx((tx) => countJobsByState(tx));
+    expect(counts.filter((c) => c.task === 'metrics_probe')).toEqual([
+      { task: 'metrics_probe', state: 'failed', count: 1 },
+      { task: 'metrics_probe', state: 'queued', count: 2 },
+      { task: 'metrics_probe', state: 'running', count: 1 },
+    ]);
   });
 });

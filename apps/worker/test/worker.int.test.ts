@@ -1,8 +1,10 @@
-import { enqueueCharge } from '@meterline/db';
+import { countJobsByState, enqueueCharge } from '@meterline/db';
+import { Registry } from '@meterline/observability';
 import { TEST_CARDS } from '@meterline/stripe/testing';
 import type { Runner } from 'graphile-worker';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createWorkerMetrics } from '../src/metrics.ts';
 import { startWorker } from '../src/runner.ts';
 import { schedulePeriodCloses } from '../src/tasks.ts';
 import { createHarness, finalizedInvoice, giveCard, seedBilling, usage } from './support.ts';
@@ -11,6 +13,7 @@ import type { Billing, Harness } from './support.ts';
 let h: Harness;
 let initech: Billing;
 let runner: Runner;
+const registry = new Registry();
 
 beforeAll(async () => {
   h = await createHarness();
@@ -22,8 +25,15 @@ beforeAll(async () => {
   await usage(h.ch.client, initech, [{ at: '2026-11-05T00:00:00Z', tokens: 50 }]);
   h.setEndOffsets({ 0: 3n });
   await h.setWatermark(0, 3n);
+  const metrics = createWorkerMetrics(
+    registry,
+    () => h.t.db.withSystemTx((tx) => countJobsByState(tx)),
+    (error) => {
+      throw error;
+    },
+  );
   runner = await startWorker(
-    { ...h.deps, db: h.t.db },
+    { ...h.deps, db: h.t.db, metrics },
     { systemUrl: h.t.systemUrl, crontab: '', pollIntervalMs: 200 },
   );
 });
@@ -60,6 +70,15 @@ describe('the worker process (ADR-007, LLD 4 §4.1)', () => {
        WHERE t.identifier = 'close_period'`,
     );
     expect(rows[0]?.n).toBe(0);
+
+    // NFR-OBS-01: the close and its job run are counted; it passed the barrier at once.
+    const text = await registry.metrics();
+    expect(text).toContain('worker_period_closes_total{outcome="closed"} 1');
+    expect(text).toContain('worker_close_barrier_wait_seconds_count 1');
+    expect(text).toContain('worker_close_barrier_wait_seconds_sum 0');
+    expect(text).toMatch(
+      /^worker_job_duration_seconds_count\{task="close_period",outcome="completed"\} 1$/m,
+    );
   });
 
   it('activates a subscription whose start arrived, with its webhook (BR-40, ADR-022)', async () => {
@@ -123,6 +142,14 @@ describe('payments through the running worker (LLD 5 Part A)', () => {
     expect(settled).toEqual(
       [1, 2, 3, 4].map((n) => ({ attempt_no: n, failure_code: 'no_payment_method' })),
     );
+    // The 4th attempt's row commits just before its job records the metric.
+    const charged = 'worker_charge_attempts_total{outcome="no_payment_method"} 4';
+    expect(
+      await until(
+        () => registry.metrics(),
+        (text) => text.includes(charged),
+      ),
+    ).toContain(charged);
     const status = await h.t.admin.query<{ status: string }>(
       'SELECT status FROM invoices WHERE id = $1',
       [id],

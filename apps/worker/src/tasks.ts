@@ -29,6 +29,7 @@ import type { PaymentDeps } from './payments.ts';
 import { processPayloadSchema, processStripeEvent, reconcilePayments } from './stripe-events.ts';
 import { syncPayloadSchema, syncStripeCustomer } from './sync-customer.ts';
 import type { StripeDeps } from './sync-customer.ts';
+import type { WorkerMetrics } from './metrics.ts';
 
 /**
  * LLD 4 §4: period closes are scheduled every 5 minutes; keys are pruned hourly; failing webhook
@@ -104,6 +105,38 @@ export interface TaskDeps extends CloseDeps, WebhookDeps, StripeDeps, PaymentDep
   db: Db;
   clock: Clock;
   logger: Logger;
+  /** NFR-OBS-01 metrics; observing never changes a job's outcome. */
+  metrics?: WorkerMetrics;
+}
+
+/** Records a metric; a failing metric never fails or retries a job. */
+function observe(record: () => void): void {
+  try {
+    record();
+  } catch {
+    // Metrics are best effort; the job's own outcome is what counts.
+  }
+}
+
+/** Times every run of `task` and records whether it completed or threw (and will be retried). */
+function timed(name: string, task: Task, metrics: WorkerMetrics | undefined): Task {
+  if (!metrics) return task;
+  return async (payload, helpers) => {
+    const started = performance.now();
+    const seconds = () => (performance.now() - started) / 1000;
+    try {
+      const result = await task(payload, helpers);
+      observe(() => {
+        metrics.job(name, 'completed', seconds());
+      });
+      return result;
+    } catch (error) {
+      observe(() => {
+        metrics.job(name, 'failed', seconds());
+      });
+      throw error;
+    }
+  };
 }
 
 export function closePeriodTask(deps: TaskDeps): Task {
@@ -116,6 +149,16 @@ export function closePeriodTask(deps: TaskDeps): Task {
     }
     const payload = parsed.data;
     const outcome = await closePeriod(deps, payload);
+    observe(() => {
+      deps.metrics?.periodClose(outcome.kind);
+      if (outcome.kind === 'closed') {
+        // A close that passed the barrier on its first check waited 0 s.
+        const firstCheck = payload.barrierReadAt;
+        const waited =
+          firstCheck === undefined ? 0 : (deps.clock.nowMs() - Date.parse(firstCheck)) / 1000;
+        deps.metrics?.barrierWait(waited);
+      }
+    });
     const context = { tenantId: payload.tenantId, subscriptionId: payload.subscriptionId };
     switch (outcome.kind) {
       case 'wait':
@@ -160,6 +203,7 @@ export function deliverWebhookTask(deps: TaskDeps): Task {
       return;
     }
     const outcome = await deliverWebhook(deps, parsed.data);
+    observe(() => deps.metrics?.webhookAttempt(outcome.kind));
     const context = { ...parsed.data, outcome: outcome.kind };
     if (outcome.kind === 'dead_lettered') {
       // NFR-OBS-03: any dead-letter is alerted.
@@ -198,6 +242,9 @@ export function chargeInvoiceTask(deps: TaskDeps): Task {
     }
     try {
       const outcome = await chargeInvoice(deps, parsed.data);
+      observe(() =>
+        deps.metrics?.charge(outcome.kind === 'applied' ? outcome.result.kind : outcome.kind),
+      );
       deps.logger.info({ ...parsed.data, outcome }, 'charge attempt');
     } catch (error) {
       if (helpers.job.attempts >= helpers.job.max_attempts) {
@@ -235,7 +282,7 @@ export function processStripeEventTask(deps: TaskDeps): Task {
 }
 
 export function createTaskList(deps: TaskDeps): TaskList {
-  return {
+  const tasks: Record<string, Task> = {
     charge_invoice: chargeInvoiceTask(deps),
     process_stripe_event: processStripeEventTask(deps),
     close_period: closePeriodTask(deps),
@@ -257,6 +304,7 @@ export function createTaskList(deps: TaskDeps): TaskList {
     },
     reconcile_payments: async () => {
       const report = await reconcilePayments(deps);
+      observe(() => deps.metrics?.paymentsRepaired(report.repaired.length));
       for (const repair of report.repaired) {
         // A missed webhook: repaired, but someone should know (LLD 5 §A.5).
         deps.logger.warn({ ...repair, alert: 'payment_repaired' }, 'payment state repaired');
@@ -272,4 +320,7 @@ export function createTaskList(deps: TaskDeps): TaskList {
       if (pruned > 0) deps.logger.info({ pruned }, 'idempotency keys pruned');
     },
   };
+  return Object.fromEntries(
+    Object.entries(tasks).map(([name, task]) => [name, timed(name, task, deps.metrics)]),
+  );
 }

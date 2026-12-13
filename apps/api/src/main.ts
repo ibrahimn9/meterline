@@ -1,7 +1,13 @@
 import { createClickHouseClient } from '@meterline/clickhouse';
 import { createDb } from '@meterline/db';
 import { connectOffsetReader } from '@meterline/log';
-import { createLogger, envSchema, loadEnv } from '@meterline/observability';
+import {
+  createLogger,
+  createMetricsServer,
+  createProcessRegistry,
+  envSchema,
+  loadEnv,
+} from '@meterline/observability';
 import { connectRedis } from '@meterline/redis';
 import { createStripeGateway } from '@meterline/stripe';
 
@@ -22,6 +28,7 @@ const env = loadEnv(
     'STRIPE_WEBHOOK_SECRET',
     'PUBLIC_APP_URL',
     'PORT',
+    'METRICS_PORT',
     'LOG_LEVEL',
   ),
 );
@@ -51,8 +58,10 @@ const offsets = await connectOffsetReader({
   logger,
 });
 
+const registry = createProcessRegistry();
 const app = await createApiApp(
   wireApi({
+    registry,
     db,
     clickhouse,
     redis,
@@ -68,10 +77,17 @@ const app = await createApiApp(
 );
 await app.listen(env.PORT);
 logger.info({ port: env.PORT }, 'api listening');
+const metricsServer =
+  env.METRICS_PORT === undefined
+    ? undefined
+    : createMetricsServer(registry, (error) => {
+        logger.warn({ err: error }, 'metrics collection failed');
+      }).listen(env.METRICS_PORT);
 
 /** Tech spec §5: stop accepting, finish in-flight requests, then exit. */
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
+  metricsServer?.close();
   await app.close();
   await offsets.disconnect();
   await redis.close();

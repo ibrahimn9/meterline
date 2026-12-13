@@ -114,12 +114,13 @@ export type {
 } from './subscriptions.ts';
 export {
   addJobIfAbsent,
+  countJobsByState,
   disableFailingEndpoints,
   dueActivations,
   duePeriodCloses,
   pruneIdempotencyKeys,
 } from './system-jobs.ts';
-export type { DueClose, SystemJob } from './system-jobs.ts';
+export type { DueClose, JobStateCount, SystemJob } from './system-jobs.ts';
 export {
   carriedCredits,
   finalizeInvoice,
