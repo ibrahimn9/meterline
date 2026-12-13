@@ -50,8 +50,9 @@ describe('migrate (LLD 1 §5, NFR-MNT-05)', () => {
       '0019_registry_duplicates_index.sql',
       '0020_usage_thresholds.sql',
       '0021_wallets.sql',
+      '0022_plan_change.sql',
     ]);
-    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 21 });
+    expect(await migrate(options())).toEqual({ applied: [], alreadyApplied: 22 });
 
     const { rows } = await t.admin.query<{ owner: string }>(
       `SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE relname = 'schema_migrations'`,

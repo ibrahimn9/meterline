@@ -22,6 +22,9 @@ export interface SubscriptionRecord {
   terminateAt: Date | null;
   terminatedAt: Date | null;
   createdAt: Date;
+  /** ADR-029: the plan the next period starts on, set by a mid-period change until its close. */
+  nextPlanVersionId: string | null;
+  nextPlan: { code: string; name: string; version: number } | null;
 }
 
 interface SubscriptionRow {
@@ -40,17 +43,25 @@ interface SubscriptionRow {
   terminate_at: Date | null;
   terminated_at: Date | null;
   created_at: Date;
+  next_plan_version_id: string | null;
+  next_plan_code: string | null;
+  next_plan_name: string | null;
+  next_plan_version: number | null;
 }
 
 const SELECT = `
   SELECT s.id, s.customer_id, c.external_id, s.plan_version_id, p.code AS plan_code,
          p.name AS plan_name, pv.version AS plan_version, s.status, s.started_at, s.anchor_day,
          s.current_period_start, s.current_period_end, s.terminate_at, s.terminated_at,
-         s.created_at
+         s.created_at, s.next_plan_version_id, np.code AS next_plan_code,
+         np.name AS next_plan_name, npv.version AS next_plan_version
   FROM subscriptions s
   JOIN customers c ON c.tenant_id = s.tenant_id AND c.id = s.customer_id
   JOIN plan_versions pv ON pv.tenant_id = s.tenant_id AND pv.id = s.plan_version_id
-  JOIN plans p ON p.tenant_id = pv.tenant_id AND p.id = pv.plan_id`;
+  JOIN plans p ON p.tenant_id = pv.tenant_id AND p.id = pv.plan_id
+  LEFT JOIN plan_versions npv
+    ON npv.tenant_id = s.tenant_id AND npv.id = s.next_plan_version_id
+  LEFT JOIN plans np ON np.tenant_id = npv.tenant_id AND np.id = npv.plan_id`;
 
 function subscription(row: SubscriptionRow): SubscriptionRecord {
   return {
@@ -69,6 +80,11 @@ function subscription(row: SubscriptionRow): SubscriptionRecord {
     terminateAt: row.terminate_at,
     terminatedAt: row.terminated_at,
     createdAt: row.created_at,
+    nextPlanVersionId: row.next_plan_version_id,
+    nextPlan:
+      row.next_plan_code === null || row.next_plan_name === null || row.next_plan_version === null
+        ? null
+        : { code: row.next_plan_code, name: row.next_plan_name, version: row.next_plan_version },
   };
 }
 
@@ -165,6 +181,9 @@ export interface SubscriptionChange {
   currentPeriodEnd?: Date;
   terminateAt?: Date | null;
   terminatedAt?: Date | null;
+  /** ADR-029: the close moves the subscription onto its next plan. */
+  planVersionId?: string;
+  nextPlanVersionId?: string | null;
 }
 
 /** Lifecycle changes (FR-SUB-04/05); fields left out keep their values. */
@@ -180,7 +199,9 @@ export async function updateSubscription(
          current_period_start = COALESCE($4, current_period_start),
          current_period_end = COALESCE($5, current_period_end),
          terminate_at = CASE WHEN $6 THEN $7 ELSE terminate_at END,
-         terminated_at = CASE WHEN $8 THEN $9 ELSE terminated_at END
+         terminated_at = CASE WHEN $8 THEN $9 ELSE terminated_at END,
+         plan_version_id = COALESCE($10, plan_version_id),
+         next_plan_version_id = CASE WHEN $11 THEN $12 ELSE next_plan_version_id END
      WHERE tenant_id = $1 AND id = $2`,
     [
       tenantId,
@@ -192,6 +213,9 @@ export async function updateSubscription(
       change.terminateAt ?? null,
       change.terminatedAt !== undefined,
       change.terminatedAt ?? null,
+      change.planVersionId ?? null,
+      change.nextPlanVersionId !== undefined,
+      change.nextPlanVersionId ?? null,
     ],
   );
   const updated = await getSubscription(tx, tenantId, id);

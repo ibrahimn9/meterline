@@ -10446,6 +10446,7 @@
                   "current_period_end": "2026-12-12T00:00:00.000Z",
                   "terminate_at": null,
                   "terminated_at": null,
+                  "next_plan": null,
                   "created_at": "2026-11-12T09:30:00.000Z"
                 }
               }
@@ -10721,6 +10722,7 @@
                   "current_period_end": "2026-12-12T00:00:00.000Z",
                   "terminate_at": null,
                   "terminated_at": null,
+                  "next_plan": null,
                   "created_at": "2026-11-12T09:30:00.000Z"
                 }
               }
@@ -10935,6 +10937,7 @@
                   "current_period_end": "2026-12-12T14:03:00.000Z",
                   "terminate_at": "2026-12-12T14:03:00.000Z",
                   "terminated_at": "2026-12-12T14:03:00.000Z",
+                  "next_plan": null,
                   "created_at": "2026-11-12T09:30:00.000Z"
                 }
               }
@@ -11034,7 +11037,7 @@
             }
           },
           "409": {
-            "description": "Problem: `subscription_terminated`",
+            "description": "Problem: `subscription_terminated`, `plan_change_pending`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11047,6 +11050,341 @@
                       "title": "Subscription is terminated",
                       "status": 409,
                       "code": "subscription_terminated",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "plan_change_pending": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/plan_change_pending",
+                      "title": "A plan change waits for the close of the period it ended",
+                      "status": 409,
+                      "code": "plan_change_pending",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem: `payload_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "payload_too_large": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/payload_too_large",
+                      "title": "Request body is too large",
+                      "status": 413,
+                      "code": "payload_too_large",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/idempotency_key_reused",
+                      "title": "Idempotency-Key was already used for a different request",
+                      "status": 422,
+                      "code": "idempotency_key_reused",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/rate_limited",
+                      "title": "Rate limit exceeded",
+                      "status": 429,
+                      "code": "rate_limited",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/internal_error",
+                      "title": "Internal error",
+                      "status": 500,
+                      "code": "internal_error",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/subscriptions/{id}/change-plan": {
+      "post": {
+        "operationId": "changeSubscriptionPlan",
+        "summary": "Change the plan now: the period so far is invoiced on the old plan (v1.1)",
+        "tags": ["Subscriptions"],
+        "description": "Requirements: FR-SUB-06, BR-42.",
+        "security": [
+          {
+            "adminKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The subscription id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "example": "0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Kept 24 h; the same key with another body is 422 idempotency_key_reused.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "plan_code": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{1,64}$"
+                  },
+                  "plan_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["plan_code"],
+                "additionalProperties": false
+              },
+              "example": {
+                "plan_code": "scale"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The current period now ends at the change; its invoice (old plan, base fee prorated by time, usage up to the change) is closed after the grace window, and the next period starts at the change on `next_plan`, running to the next anchor (ADR-029).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                },
+                "example": {
+                  "id": "0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
+                  "customer": {
+                    "id": "0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b",
+                    "external_id": "acme-prod"
+                  },
+                  "plan": {
+                    "code": "pro",
+                    "name": "Pro",
+                    "version": 1
+                  },
+                  "status": "active",
+                  "started_at": "2026-11-12T09:30:00.000Z",
+                  "anchor_day": 12,
+                  "current_period_start": "2026-11-12T09:30:00.000Z",
+                  "current_period_end": "2026-12-12T14:03:00.000Z",
+                  "terminate_at": null,
+                  "terminated_at": null,
+                  "next_plan": {
+                    "code": "scale",
+                    "name": "Scale",
+                    "version": 2
+                  },
+                  "created_at": "2026-11-12T09:30:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/invalid_request",
+                      "title": "Request is malformed",
+                      "status": 400,
+                      "code": "invalid_request",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem: `unauthorized`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/unauthorized",
+                      "title": "Missing, invalid or revoked API key",
+                      "status": 401,
+                      "code": "unauthorized",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem: `insufficient_scope`, `csrf_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/insufficient_scope",
+                      "title": "API key cannot use the management API",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "csrf_failed": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/csrf_failed",
+                      "title": "X-CSRF-Token is missing or does not match the session",
+                      "status": 403,
+                      "code": "csrf_failed",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/not_found",
+                      "title": "Not found",
+                      "status": 404,
+                      "code": "not_found",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem: `subscription_terminated`, `subscription_not_active`, `plan_change_pending`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "subscription_terminated": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/subscription_terminated",
+                      "title": "Subscription is terminated",
+                      "status": 409,
+                      "code": "subscription_terminated",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "subscription_not_active": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/subscription_not_active",
+                      "title": "Subscription has no running period",
+                      "status": 409,
+                      "code": "subscription_not_active",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "plan_change_pending": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/plan_change_pending",
+                      "title": "A plan change waits for the close of the period it ended",
+                      "status": 409,
+                      "code": "plan_change_pending",
                       "request_id": "req_7c1e2b9d"
                     }
                   }
@@ -11212,6 +11550,7 @@
                   "current_period_end": "2026-12-12T14:03:00.000Z",
                   "terminate_at": null,
                   "terminated_at": null,
+                  "next_plan": null,
                   "created_at": "2026-11-12T09:30:00.000Z"
                 }
               }
@@ -11311,7 +11650,7 @@
             }
           },
           "409": {
-            "description": "Problem: `subscription_terminated`, `subscription_not_active`, `live_mode`",
+            "description": "Problem: `subscription_terminated`, `subscription_not_active`, `plan_change_pending`, `live_mode`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11333,6 +11672,15 @@
                       "title": "Subscription has no running period",
                       "status": 409,
                       "code": "subscription_not_active",
+                      "request_id": "req_7c1e2b9d"
+                    }
+                  },
+                  "plan_change_pending": {
+                    "value": {
+                      "type": "https://meterline.ibrahimhamdani.dev/docs/errors/plan_change_pending",
+                      "title": "A plan change waits for the close of the period it ended",
+                      "status": 409,
+                      "code": "plan_change_pending",
                       "request_id": "req_7c1e2b9d"
                     }
                   },
@@ -22560,6 +22908,31 @@
               }
             ]
           },
+          "next_plan": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["code", "name", "version"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -22577,6 +22950,7 @@
           "current_period_end",
           "terminate_at",
           "terminated_at",
+          "next_plan",
           "created_at"
         ],
         "additionalProperties": false

@@ -274,6 +274,8 @@ export const subscriptionResponse = z.object({
   current_period_end: iso,
   terminate_at: iso.nullable(),
   terminated_at: iso.nullable(),
+  /** v1.1 (ADR-029): the plan the next period starts on, while a mid-period change waits for its close. */
+  next_plan: z.object({ code: z.string(), name: z.string(), version: z.int() }).nullable(),
   created_at: iso,
 });
 

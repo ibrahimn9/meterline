@@ -484,6 +484,10 @@ function nextState(
       status: sub.status,
       currentPeriodStart: new Date(next.start),
       currentPeriodEnd: new Date(next.end),
+      // ADR-029: a mid-period change ended this period; the next one runs on the new plan.
+      ...(sub.nextPlanVersionId === null
+        ? {}
+        : { planVersionId: sub.nextPlanVersionId, nextPlanVersionId: null }),
     },
   };
 }
@@ -549,6 +553,22 @@ async function persist(
   const { final, change } = nextState(sub, period);
   if (change) {
     const after = await updateSubscription(tx, tenantId, sub.id, change);
+    if (change.planVersionId !== undefined && after.planVersionId !== sub.planVersionId) {
+      await recordAudit(tx, tenantId, {
+        actorType: 'system',
+        actorId: 'worker',
+        action: 'subscription.plan_changed',
+        targetType: 'subscription',
+        targetId: sub.id,
+        before: { plan_code: sub.planCode, plan_version: sub.planVersion },
+        after: {
+          plan_code: after.planCode,
+          plan_version: after.planVersion,
+          current_period_start: after.currentPeriodStart.toISOString(),
+        },
+        requestId: null,
+      });
+    }
     if (after.status === 'terminated' && sub.status !== 'terminated') {
       await recordAudit(tx, tenantId, {
         actorType: 'system',

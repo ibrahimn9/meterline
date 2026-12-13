@@ -25,4 +25,13 @@ export const terminateSubscriptionSchema = z.strictObject({
   when: z.enum(['now', 'period_end']),
 });
 
+/** FR-SUB-06 (v1.1, ADR-029): takes effect now; the plan's current version by default. */
+export const changePlanSchema = z
+  .strictObject({
+    plan_code: metricCodeSchema,
+    plan_version: z.int().min(1).max(2_147_483_647).optional(),
+  })
+  .transform((value) => ({ planCode: value.plan_code, planVersion: value.plan_version ?? null }));
+
+export type ChangePlanRequest = z.output<typeof changePlanSchema>;
 export type CreateSubscriptionRequest = z.output<typeof createSubscriptionSchema>;

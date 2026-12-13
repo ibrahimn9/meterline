@@ -17,7 +17,11 @@ import { createCustomerSchema, updateCustomerSchema } from './customers.ts';
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from './webhook-endpoints.ts';
 import { createUsageThresholdSchema } from './usage-thresholds.ts';
 import { createTopUpSchema } from './wallets.ts';
-import { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
+import {
+  changePlanSchema,
+  createSubscriptionSchema,
+  terminateSubscriptionSchema,
+} from './subscriptions.ts';
 import { createCreditNoteSchema, markInvoicePaidSchema, voidInvoiceSchema } from './invoices.ts';
 import {
   apiKeyListResponse,
@@ -349,6 +353,7 @@ const proSubscription = {
   current_period_end: '2026-12-12T00:00:00.000Z',
   terminate_at: null,
   terminated_at: null,
+  next_plan: null,
   created_at: '2026-11-12T09:30:00.000Z',
 };
 
@@ -1641,6 +1646,41 @@ export const OPERATIONS: readonly Operation[] = [
       'invalid_request',
       'not_found',
       'subscription_terminated',
+      'plan_change_pending',
+      'idempotency_key_reused',
+      'payload_too_large',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/v1/subscriptions/{id}/change-plan',
+    operationId: 'changeSubscriptionPlan',
+    summary: 'Change the plan now: the period so far is invoiced on the old plan (v1.1)',
+    tag: 'Subscriptions',
+    scope: 'admin',
+    requirements: ['FR-SUB-06', 'BR-42'],
+    service: 'api',
+    idempotent: true,
+    parameters: [SUBSCRIPTION_PARAM],
+    body: { schema: changePlanSchema, example: { plan_code: 'scale' } },
+    responses: {
+      202: {
+        description:
+          'The current period now ends at the change; its invoice (old plan, base fee prorated by time, usage up to the change) is closed after the grace window, and the next period starts at the change on `next_plan`, running to the next anchor (ADR-029).',
+        schema: subscriptionResponse,
+        example: {
+          ...proSubscription,
+          current_period_end: T,
+          next_plan: { code: 'scale', name: 'Scale', version: 2 },
+        },
+      },
+    },
+    problems: [
+      'invalid_request',
+      'not_found',
+      'subscription_terminated',
+      'subscription_not_active',
+      'plan_change_pending',
       'idempotency_key_reused',
       'payload_too_large',
     ],
@@ -1668,6 +1708,7 @@ export const OPERATIONS: readonly Operation[] = [
       'not_found',
       'subscription_terminated',
       'subscription_not_active',
+      'plan_change_pending',
       'live_mode',
       'idempotency_key_reused',
     ],

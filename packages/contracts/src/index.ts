@@ -96,8 +96,12 @@ export type {
   UpdateWebhookEndpointRequest,
 } from './webhook-endpoints.ts';
 export type { CreateCustomerRequest, UpdateCustomerRequest } from './customers.ts';
-export { createSubscriptionSchema, terminateSubscriptionSchema } from './subscriptions.ts';
-export type { CreateSubscriptionRequest } from './subscriptions.ts';
+export {
+  changePlanSchema,
+  createSubscriptionSchema,
+  terminateSubscriptionSchema,
+} from './subscriptions.ts';
+export type { ChangePlanRequest, CreateSubscriptionRequest } from './subscriptions.ts';
 export {
   creditNoteEvent,
   invoiceEvent,

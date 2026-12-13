@@ -10,6 +10,7 @@ import {
   createSubscriptionSchema,
   subscriptionEvent,
   terminateSubscriptionSchema,
+  changePlanSchema,
 } from '@meterline/contracts';
 import {
   billingQueue,
@@ -52,6 +53,7 @@ export function renderSubscription(s: SubscriptionRecord) {
     current_period_end: s.currentPeriodEnd.toISOString(),
     terminate_at: s.terminateAt?.toISOString() ?? null,
     terminated_at: s.terminatedAt?.toISOString() ?? null,
+    next_plan: s.nextPlan,
     created_at: s.createdAt.toISOString(),
   };
 }
@@ -93,6 +95,19 @@ async function locked(tx: Tx, tenantId: string, id: string): Promise<Subscriptio
     : null;
   if (subscription === null) throw notFound(id);
   return subscription;
+}
+
+/**
+ * ADR-029: until the close of the period a plan change ended, that period's end has passed;
+ * terminating, closing early or changing again would move it.
+ */
+function refusePendingChange(subscription: SubscriptionRecord): void {
+  if (subscription.nextPlanVersionId !== null) {
+    throw new ApiProblem(
+      'plan_change_pending',
+      'the plan change closes the current period first; retry after that close',
+    );
+  }
 }
 
 @Controller('v1/subscriptions')
@@ -240,6 +255,7 @@ export class SubscriptionsController {
       if (before.status === 'terminated') {
         throw new ApiProblem('subscription_terminated', 'the subscription is already terminated');
       }
+      refusePendingChange(before);
       const now = new Date(this.wired.clock.nowMs());
       let after: SubscriptionRecord;
       if (when === 'period_end') {
@@ -276,6 +292,72 @@ export class SubscriptionsController {
   }
 
   /**
+   * FR-SUB-06 (v1.1, ADR-029): the current period ends now and is invoiced on the old plan after
+   * the grace window (base fee prorated by time, usage up to now); the next period starts now on
+   * the new plan and runs to the next anchor.
+   */
+  @Post(':id/change-plan')
+  async changePlan(
+    @Param('id') id: string,
+    @Req() req: IncomingMessage,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
+    const { tenantId } = principalOf(req);
+    const body = await readJsonBody(req);
+    const input = parseBody(changePlanSchema, body.value);
+    const response = await runWrite(this.wired.db, req, tenantId, body.bytes, async (tx) => {
+      const before = await locked(tx, tenantId, id);
+      if (before.status === 'terminated') {
+        throw new ApiProblem('subscription_terminated', 'the subscription is terminated');
+      }
+      refusePendingChange(before);
+      const now = new Date(this.wired.clock.nowMs());
+      if (
+        before.status !== 'active' ||
+        now.getTime() <= before.currentPeriodStart.getTime() ||
+        now.getTime() >= before.currentPeriodEnd.getTime()
+      ) {
+        throw new ApiProblem(
+          'subscription_not_active',
+          before.status === 'terminating'
+            ? 'the subscription ends at its period end; its plan cannot change'
+            : 'the plan can change only inside a running period of an active subscription',
+        );
+      }
+      const planVersion = await findPlanVersion(tx, tenantId, input.planCode, input.planVersion);
+      if (planVersion === null) {
+        throw new ApiProblem(
+          'not_found',
+          `no plan ${input.planCode}${input.planVersion === null ? '' : ` v${String(input.planVersion)}`}`,
+          [
+            {
+              pointer: input.planVersion === null ? '/plan_code' : '/plan_version',
+              message: 'no such plan version',
+            },
+          ],
+        );
+      }
+      if (planVersion.id === before.planVersionId) {
+        throw new ApiProblem(
+          'invalid_request',
+          'the subscription is already on this plan version',
+          [{ pointer: '/plan_code', message: 'same plan version' }],
+        );
+      }
+      const after = await updateSubscription(tx, tenantId, before.id, {
+        status: before.status,
+        currentPeriodEnd: now,
+        nextPlanVersionId: planVersion.id,
+      });
+      const grace = await tenantGraceHours(tx, tenantId);
+      await queueClose(tx, tenantId, after, new Date(now.getTime() + grace * HOUR_MS));
+      await this.audit(req, tx, 'subscription.plan_change_scheduled', before, after);
+      return { status: 202, body: JSON.stringify(renderSubscription(after)) };
+    });
+    sendJson(res, response);
+  }
+
+  /**
    * FR-SUB-07 (test mode only): ends the current period now and closes it with grace 0, so a
    * demo gets a real invoice at once. The period after it runs to the next anchor.
    */
@@ -296,6 +378,7 @@ export class SubscriptionsController {
       if (before.status === 'terminated') {
         throw new ApiProblem('subscription_terminated', 'the subscription is terminated');
       }
+      refusePendingChange(before);
       const now = new Date(this.wired.clock.nowMs());
       if (before.status === 'pending' || now.getTime() <= before.currentPeriodStart.getTime()) {
         throw new ApiProblem('subscription_not_active', 'the current period has not started yet');
