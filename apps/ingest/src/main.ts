@@ -1,6 +1,12 @@
 import { createDb } from '@meterline/db';
 import { connectProducer } from '@meterline/log';
-import { createLogger, envSchema, loadEnv } from '@meterline/observability';
+import {
+  createLogger,
+  createMetricsServer,
+  createProcessRegistry,
+  envSchema,
+  loadEnv,
+} from '@meterline/observability';
 import { connectRedis } from '@meterline/redis';
 
 import { createIngestApp } from './app.ts';
@@ -15,6 +21,7 @@ const env = loadEnv(
     'INGEST_INSTANCES',
     'INGEST_MAX_BATCH',
     'INGEST_MAX_BODY_BYTES',
+    'METRICS_PORT',
     'LOG_LEVEL',
   ),
 );
@@ -38,8 +45,10 @@ const producer = await connectProducer({
   logger,
 });
 
+const registry = createProcessRegistry();
 const app = await createIngestApp(
   wireIngest({
+    registry,
     db,
     redis,
     producer,
@@ -53,10 +62,17 @@ const app = await createIngestApp(
 );
 await app.listen(env.PORT);
 logger.info({ port: env.PORT }, 'ingest listening');
+const metricsServer =
+  env.METRICS_PORT === undefined
+    ? undefined
+    : createMetricsServer(registry, (error) => {
+        logger.warn({ err: error }, 'metrics collection failed');
+      }).listen(env.METRICS_PORT);
 
 /** Tech spec §5: stop accepting, finish in-flight requests (their delivery reports), then exit. */
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
+  metricsServer?.close();
   await app.close();
   await producer.disconnect();
   await redis.close();

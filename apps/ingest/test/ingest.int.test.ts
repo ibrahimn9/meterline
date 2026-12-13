@@ -264,3 +264,39 @@ describe('when the log is gone (FR-ING-07)', () => {
     }
   }, 60_000);
 });
+
+describe('metrics (LLD 3 §6, NFR-OBS-01)', () => {
+  it('counts events by tenant, outcome and reason, and times requests and the produce', async () => {
+    const wired = wireIngest(parts());
+    const own = await createIngestApp(wired, logger);
+    try {
+      const send = http(own);
+      const run = randomUUID();
+      const res = await send('POST', '/v1/events/batch', {
+        token: 'key-ACME',
+        body: JSON.stringify({
+          events: [event(`${run}-1`), event(`${run}-2`), event(`${run}-3`, 'nobody')],
+        }),
+      });
+      expect(res.statusCode).toBe(202);
+      expect((await send('POST', '/v1/events', { body: '{}' })).statusCode).toBe(401);
+
+      const text = await wired.registry.metrics();
+      expect(text).toContain(
+        `ingest_events_total{tenant="${a.tenantId}",outcome="accepted",reason=""} 2`,
+      );
+      expect(text).toContain(
+        `ingest_events_total{tenant="${a.tenantId}",outcome="rejected",reason="unknown_customer"} 1`,
+      );
+      expect(text).toContain(
+        'ingest_request_duration_seconds_count{route="/v1/events/batch",status="202"} 1',
+      );
+      expect(text).toContain(
+        'ingest_request_duration_seconds_count{route="/v1/events",status="401"} 1',
+      );
+      expect(text).toContain('ingest_produce_duration_seconds_count 1');
+    } finally {
+      await own.close();
+    }
+  });
+});

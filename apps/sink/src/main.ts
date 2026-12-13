@@ -1,7 +1,13 @@
 import { createClickHouseClient } from '@meterline/clickhouse';
 import { createDb } from '@meterline/db';
 import { connectProducer } from '@meterline/log';
-import { createLogger, envSchema, loadEnv } from '@meterline/observability';
+import {
+  createLogger,
+  createMetricsServer,
+  createProcessRegistry,
+  envSchema,
+  loadEnv,
+} from '@meterline/observability';
 
 import { createHealthServer } from './health.ts';
 import { startSink } from './wire.ts';
@@ -17,6 +23,7 @@ const env = loadEnv(
     'SINK_MAX_BATCH',
     'SINK_MAX_WAIT_MS',
     'PORT',
+    'METRICS_PORT',
     'LOG_LEVEL',
   ),
 );
@@ -37,7 +44,9 @@ const clickhouse = createClickHouseClient({
 const brokers = env.REDPANDA_BROKERS.join(',');
 const producer = await connectProducer({ brokers, clientId: 'sink', logger });
 
+const registry = createProcessRegistry();
 const sink = await startSink({
+  registry,
   db,
   clickhouse,
   producer,
@@ -50,10 +59,17 @@ const sink = await startSink({
 const health = createHealthServer(() => sink.ready());
 health.listen(env.PORT);
 logger.info({ port: env.PORT }, 'sink consuming');
+const metricsServer =
+  env.METRICS_PORT === undefined
+    ? undefined
+    : createMetricsServer(registry, (error) => {
+        logger.warn({ err: error }, 'metrics collection failed');
+      }).listen(env.METRICS_PORT);
 
 /** Tech spec §5: finish the current batch and commit it, then exit. */
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'shutting down');
+  metricsServer?.close();
   await sink.stop();
   await new Promise<void>((resolve) =>
     health.close(() => {

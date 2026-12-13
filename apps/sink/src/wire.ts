@@ -1,12 +1,21 @@
 import { insertEvents, insertRejections } from '@meterline/clickhouse';
 import type { ClickHouseClient } from '@meterline/clickhouse';
+import { readSinkProgress } from '@meterline/db';
 import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
-import { SINK_GROUP, SINK_REJECTIONS_GROUP, startBatchConsumer, TOPICS } from '@meterline/log';
-import type { BatchConsumer, LogProducer } from '@meterline/log';
+import {
+  connectOffsetReader,
+  SINK_GROUP,
+  SINK_REJECTIONS_GROUP,
+  startBatchConsumer,
+  TOPICS,
+} from '@meterline/log';
+import type { BatchConsumer, LogProducer, OffsetReader } from '@meterline/log';
+import { Registry } from '@meterline/observability';
 import type { Logger } from '@meterline/observability';
 
 import { createEventSink } from './event-sink.ts';
+import { createSinkMetrics, partitionLag } from './metrics.ts';
 import { createRejectionSink } from './rejection-sink.ts';
 
 export interface SinkParts {
@@ -23,9 +32,12 @@ export interface SinkParts {
   topics?: { events: string; rejections: string; deadLetters: string };
   groups?: { events: string; rejections: string };
   sleep?: (ms: number) => Promise<void>;
+  /** Where the LLD 3 §6 metrics are registered; main.ts serves it on METRICS_PORT. */
+  registry?: Registry;
 }
 
 export interface RunningSink {
+  registry: Registry;
   /** Tech spec §5: ready = consumers joined + PostgreSQL + ClickHouse. */
   ready(): Promise<boolean>;
   /** Stops both consumers; a batch in progress finishes (and commits) first. */
@@ -47,6 +59,24 @@ export async function startSink(parts: SinkParts): Promise<RunningSink> {
   const sleep = parts.sleep ?? defaultSleep;
   const storeRejections = (rows: Parameters<typeof insertRejections>[1]) =>
     insertRejections(parts.clickhouse, rows);
+  const registry = parts.registry ?? new Registry();
+  // Reads end offsets only (no group offsets), like the close barrier (packages/log offsets.ts).
+  const offsets: OffsetReader = await connectOffsetReader({
+    brokers: parts.brokers,
+    clientId: 'sink-lag',
+    logger: parts.logger,
+  });
+  const metrics = createSinkMetrics(
+    registry,
+    async () => {
+      const targets = await offsets.endOffsets(topics.events);
+      const progress = await parts.db.withSinkTx((tx) => readSinkProgress(tx, topics.events));
+      return partitionLag(targets, progress);
+    },
+    (error) => {
+      parts.logger.warn({ err: error }, 'could not read the sink lag for metrics');
+    },
+  );
 
   const consumers: BatchConsumer[] = [];
   try {
@@ -67,6 +97,7 @@ export async function startSink(parts: SinkParts): Promise<RunningSink> {
           logger: parts.logger,
           clock: parts.clock,
           sleep,
+          metrics,
         }),
       }),
     );
@@ -87,12 +118,13 @@ export async function startSink(parts: SinkParts): Promise<RunningSink> {
       }),
     );
   } catch (error) {
-    await Promise.allSettled(consumers.map((c) => c.stop()));
+    await Promise.allSettled([...consumers.map((c) => c.stop()), offsets.disconnect()]);
     throw error;
   }
 
   let stopped = false;
   return {
+    registry,
     async ready() {
       if (stopped) return false;
       try {
@@ -106,6 +138,7 @@ export async function startSink(parts: SinkParts): Promise<RunningSink> {
     async stop() {
       stopped = true;
       await Promise.all(consumers.map((c) => c.stop()));
+      await offsets.disconnect();
     },
   };
 }

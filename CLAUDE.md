@@ -116,6 +116,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Run the sink against the dev stack (after `pnpm build`; its own port for health) | `PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
 | Run the management API against the dev stack (after `pnpm build`) | `PORT=3002 node --env-file=infra/compose/.env apps/api/dist/main.js` |
 | Run the worker against the dev stack (after `pnpm build`; needs `DATABASE_SYSTEM_URL`) | `PORT=3003 node --env-file=infra/compose/.env apps/worker/dist/main.js` |
+| Prometheus metrics of a service (NFR-OBS-01): add `METRICS_PORT=<port>` to its run command, then `curl localhost:<port>/metrics` | `METRICS_PORT=9464 PORT=3001 node --env-file=infra/compose/.env apps/sink/dist/main.js` |
 | Run the dashboard dev server (Vite; proxies `/v1` to the API on 3002, `API_ORIGIN` overrides) | `pnpm --filter @meterline/dashboard dev` |
 | Build the dashboard alone (static files in `apps/dashboard/dist`; `VITE_PUBLIC_API_URL` sets the host in copyable curl commands) | `pnpm --filter @meterline/dashboard build` |
 | Dashboard E2E smoke (Playwright; needs the dev stack up, `pnpm db:migrate` and `pnpm build`; starts the four services and Vite on their own ports) | `pnpm e2e` |

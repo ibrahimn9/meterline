@@ -44,6 +44,9 @@ export const envFields = {
   INGEST_MAX_BODY_BYTES: positiveInt.default(2_097_152),
   SINK_MAX_BATCH: positiveInt.default(5000),
   SINK_MAX_WAIT_MS: positiveInt.default(250),
+  // Not in tech spec §4 (NFR-OBS-01): the port of the process's Prometheus /metrics server, kept
+  // off the public ports because ingest's series carry tenant ids. Unset: no metrics server.
+  METRICS_PORT: positiveInt.optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 } as const;
 

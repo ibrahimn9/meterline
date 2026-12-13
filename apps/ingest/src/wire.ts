@@ -4,6 +4,7 @@ import type { Db } from '@meterline/db';
 import type { Clock } from '@meterline/domain';
 import { TOPICS } from '@meterline/log';
 import type { LogProducer } from '@meterline/log';
+import { Registry } from '@meterline/observability';
 import type { Logger } from '@meterline/observability';
 import {
   createApiKeyCache,
@@ -18,6 +19,7 @@ import { createCustomerResolver } from './customers.ts';
 import { createIngestHttp } from './http.ts';
 import type { IngestHttp } from './http.ts';
 import { createIngest } from './ingest.ts';
+import { createIngestMetrics } from './metrics.ts';
 import { createTenantLimits } from './tenant-limits.ts';
 
 export interface IngestParts {
@@ -29,16 +31,21 @@ export interface IngestParts {
   maxEvents: number;
   maxBodyBytes: number;
   instances: number;
+  /** Where the LLD 3 §6 metrics are registered; main.ts serves it on METRICS_PORT. */
+  registry?: Registry;
 }
 
 export interface WiredIngest {
   http: IngestHttp;
+  registry: Registry;
   /** Rejects unless Redis and Redpanda both answer (tech spec §5 readiness). */
   ready: () => Promise<void>;
 }
 
 export function wireIngest(parts: IngestParts): WiredIngest {
   const { db, redis, producer, logger, clock } = parts;
+  const registry = parts.registry ?? new Registry();
+  const metrics = createIngestMetrics(registry);
   const warn = (what: string) => (error: unknown) => {
     logger.warn({ err: error }, what);
   };
@@ -77,6 +84,9 @@ export function wireIngest(parts: IngestParts): WiredIngest {
     producer,
     maxEvents: parts.maxEvents,
     onRejectionsLost: warn('rejection records not written'),
+    onProduced: (seconds) => {
+      metrics.produced(seconds);
+    },
   });
   const pingRedis = redis.withCommandOptions({ timeout: 1000, rejectInFlight: true });
   return {
@@ -86,7 +96,9 @@ export function wireIngest(parts: IngestParts): WiredIngest {
       clock,
       maxBodyBytes: parts.maxBodyBytes,
       logger,
+      metrics,
     }),
+    registry,
     ready: async () => {
       await Promise.all([pingRedis.ping(), producer.ping(TOPICS.eventsRaw)]);
     },

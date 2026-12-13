@@ -345,6 +345,25 @@ describe('sink process through Redpanda', () => {
     await waitFor(caughtUp, 60_000);
     expect(await sink.ready()).toBe(true);
     expect(await stored(prefix)).toEqual({ physical: 25, final: 25 });
+
+    // LLD 3 §6 metrics of round 1: 31 messages, and no lag once caught up.
+    const text = await sink.registry.metrics();
+    expect(text).toContain('sink_events_total{outcome="stored"} 25');
+    expect(text).toContain('sink_events_total{outcome="duplicate"} 5');
+    expect(text).toContain('sink_events_total{outcome="invalid"} 1');
+    const batchSum = [...text.matchAll(/^sink_batch_events_sum\{[^}]*\} (\d+)$/gm)].reduce(
+      (total, match) => total + Number(match[1]),
+      0,
+    );
+    expect(batchSum).toBe(31);
+    for (const name of ['sink_clickhouse_insert_seconds', 'sink_registry_insert_seconds']) {
+      const count = new RegExp(`^${name}_count (\\d+)$`, 'm').exec(text);
+      expect(Number(count?.[1])).toBeGreaterThan(0);
+    }
+    for (const partition of ['0', '1', '2']) {
+      expect(text).toContain(`sink_consumer_lag_messages{partition="${partition}"} 0`);
+      expect(text).toContain(`sink_watermark_age_seconds{partition="${partition}"} 0`);
+    }
     await waitFor(
       async () =>
         (await scalar(

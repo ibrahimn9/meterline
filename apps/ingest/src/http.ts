@@ -13,6 +13,7 @@ import type { Logger } from '@meterline/observability';
 import type { KeyAuthenticator } from '@meterline/redis';
 
 import type { Ingest } from './ingest.ts';
+import type { IngestMetrics } from './metrics.ts';
 
 export interface IngestHttpDeps {
   authenticator: KeyAuthenticator;
@@ -20,6 +21,7 @@ export interface IngestHttpDeps {
   clock: Clock;
   maxBodyBytes: number;
   logger: Logger;
+  metrics: IngestMetrics;
 }
 
 /** Retry-After for failures of a dependency (PostgreSQL, Redpanda), as for the log (LLD 3 §1). */
@@ -77,15 +79,24 @@ export function createIngestHttp(deps: IngestHttpDeps) {
         line.status = 202;
         line.accepted = outcome.body.accepted;
         line.rejected = outcome.body.rejected.length;
+
         res.writeHead(202, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(outcome.body));
+        // After the response: a metric never changes what the client is told.
+        deps.metrics.events(
+          auth.key.tenantId,
+          outcome.body.accepted,
+          outcome.body.rejected.map((r) => r.reason),
+        );
       } catch (error) {
         // Nothing reached the log: the client may retry the whole request (ADR-011).
         deps.logger.error({ err: error, requestId }, 'ingest request failed');
         if (!res.headersSent)
           fail('service_unavailable', undefined, UNAVAILABLE_RETRY_AFTER_SECONDS);
       } finally {
-        line.durationMs = Math.round((performance.now() - started) * 10) / 10;
+        const seconds = (performance.now() - started) / 1000;
+        line.durationMs = Math.round(seconds * 10_000) / 10;
+        deps.metrics.request(mode, res.statusCode, seconds);
         deps.logger.info(line, 'ingest request');
       }
     },

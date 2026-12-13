@@ -37,6 +37,8 @@ export interface IngestDeps {
   maxEvents: number;
   /** Rejection records are for the dashboard; losing one never fails the request. */
   onRejectionsLost: (error: unknown) => void;
+  /** Seconds from producing the events to the broker's acknowledgement (LLD 3 §6). */
+  onProduced?: (seconds: number) => void;
 }
 
 /** LLD 3 §1: "503 … Retry-After: 2". */
@@ -143,16 +145,25 @@ export function createIngest(deps: IngestDeps) {
         );
       });
 
+      const produceStarted = performance.now();
       const sendEvents =
         envelopes.length === 0
           ? Promise.resolve()
-          : deps.producer.send(
-              TOPICS.eventsRaw,
-              envelopes.map((e) => ({
-                key: messageKey(e.tenant_id, e.txn),
-                value: encodeEnvelope(e),
-              })),
-            );
+          : deps.producer
+              .send(
+                TOPICS.eventsRaw,
+                envelopes.map((e) => ({
+                  key: messageKey(e.tenant_id, e.txn),
+                  value: encodeEnvelope(e),
+                })),
+              )
+              .then(() => {
+                try {
+                  deps.onProduced?.((performance.now() - produceStarted) / 1000);
+                } catch {
+                  // A metric never fails a request whose events the broker acknowledged.
+                }
+              });
       const sendRejections =
         records.length === 0
           ? Promise.resolve()

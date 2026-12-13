@@ -9,6 +9,7 @@ import { createBackoff } from './backoff.ts';
 import type { Backoff } from './backoff.ts';
 import { decodeBatch, sinkRejection } from './decode.ts';
 import type { DecodedEvent } from './decode.ts';
+import type { EventSinkMetrics } from './metrics.ts';
 
 export interface EventSinkDeps {
   db: Pick<Db, 'withSinkTx'>;
@@ -20,12 +21,23 @@ export interface EventSinkDeps {
   logger: Logger;
   clock: Clock;
   sleep(ms: number): Promise<void>;
+  /** LLD 3 §6 metrics; observing never changes what is stored or committed. */
+  metrics?: EventSinkMetrics;
 }
 
 export interface BatchOutcome {
   stored: number;
   duplicates: number;
   invalid: number;
+}
+
+/** Records a metric; a failing metric never rolls back or retries a batch. */
+function observe(record: () => void): void {
+  try {
+    record();
+  } catch {
+    // Metrics are best effort; the batch outcome is what counts.
+  }
 }
 
 /** ADR-003 layer 3: one token per batch of one partition, the same every time it is retried. */
@@ -108,6 +120,7 @@ export async function storeBatch(
 
   const stored = await deps.db.withSinkTx(async (tx) => {
     const fresh: DecodedEvent[] = [];
+    const registryStarted = performance.now();
     for (const [tenantId, group] of groupByTenant(unique)) {
       const outcomes = await tx.asTenant(tenantId, async (tenantTx) => {
         const registered = await registerEvents(
@@ -129,12 +142,15 @@ export async function storeBatch(
         if (inserted.has(txnKey(event.envelope.txn))) fresh.push(event);
       }
     }
+    observe(() => deps.metrics?.registryInsert((performance.now() - registryStarted) / 1000));
     // Offset order, so the rows (and the token's meaning) do not depend on tenant grouping.
     fresh.sort((a, b) => (a.offset < b.offset ? -1 : 1));
+    const insertStarted = performance.now();
     await deps.insertEvents(
       fresh.map((event) => toRow(event, batch.partition)),
       batchToken(batch),
     );
+    observe(() => deps.metrics?.clickhouseInsert((performance.now() - insertStarted) / 1000));
     await advanceWatermark(tx, batch.topic, batch.partition, batch.lastOffset + 1n);
     return fresh.length;
   });
@@ -162,7 +178,7 @@ export function createEventSink(deps: EventSinkDeps): (batch: PartitionBatch) =>
     try {
       const outcome = await storeBatch(deps, batch);
       backoff.succeeded();
-      // TODO(M7): export these as the LLD 3 §6 Prometheus metrics for the load-test report.
+      observe(() => deps.metrics?.batch(batch.partition, batch.records.length, outcome));
       deps.logger.debug(
         {
           topic: batch.topic,
