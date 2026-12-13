@@ -341,6 +341,9 @@ importers:
       '@confluentinc/kafka-javascript':
         specifier: 1.11.1
         version: 1.11.1(supports-color@7.2.0)
+      '@meterline/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@meterline/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -544,7 +547,7 @@ importers:
     dependencies:
       '@redis/client':
         specifier: 6.4.0
-        version: 6.4.0
+        version: 6.4.0(@opentelemetry/api@1.10.0)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -555,6 +558,8 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+
+  packages/sdk: {}
 
   packages/stripe:
     dependencies:
@@ -3302,7 +3307,9 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@redis/client@6.4.0': {}
+  '@redis/client@6.4.0(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true

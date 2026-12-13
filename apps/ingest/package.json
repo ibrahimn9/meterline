@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@confluentinc/kafka-javascript": "1.11.1",
+    "@meterline/sdk": "workspace:*",
     "@meterline/testing": "workspace:*"
   }
 }

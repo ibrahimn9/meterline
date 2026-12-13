@@ -6,6 +6,8 @@ import type { SeededTenant, TestDatabase } from '@meterline/db/testing';
 import { connectProducer, decodeEnvelope, TOPICS } from '@meterline/log';
 import type { LogProducer } from '@meterline/log';
 import { createLogger } from '@meterline/observability';
+import { MeterlineClient, rawNumber } from '@meterline/sdk';
+import type { Rejection } from '@meterline/sdk';
 import { connectRedis } from '@meterline/redis';
 import type { Redis } from '@meterline/redis';
 import { startRedpanda } from '@meterline/testing';
@@ -295,6 +297,42 @@ describe('metrics (LLD 3 §6, NFR-OBS-01)', () => {
         'ingest_request_duration_seconds_count{route="/v1/events",status="401"} 1',
       );
       expect(text).toContain('ingest_produce_duration_seconds_count 1');
+    } finally {
+      await own.close();
+    }
+  });
+});
+
+describe('@meterline/sdk against the running ingest (FR-SDK-01)', () => {
+  it('delivers batched events with exact numbers and reports the rejected one', async () => {
+    const own = await createIngestApp(wireIngest(parts()), logger);
+    await own.listen(0, '127.0.0.1');
+    try {
+      const rejections: Rejection[] = [];
+      const sdk = new MeterlineClient({
+        apiKey: 'key-ACME',
+        baseUrl: await own.getUrl(),
+        onRejected: (r) => rejections.push(...r),
+      });
+      const run = randomUUID();
+      const ids = [
+        sdk.track({
+          customerId: 'cust-1',
+          code: 'llm_tokens',
+          timestamp: new Date(Date.now() - 60_000),
+          properties: { tokens: rawNumber('12345678901234567891') },
+          transactionId: `${run}-1`,
+        }),
+        sdk.track({ customerId: 'cust-1', code: 'llm_tokens', properties: { tokens: 5 } }),
+        sdk.track({ customerId: 'nobody', code: 'llm_tokens', properties: { tokens: 1 } }),
+      ];
+      expect(await sdk.close()).toEqual({ accepted: 2, rejected: 1, failed: 0 });
+      expect(rejections).toEqual([{ transactionId: ids[2], reason: 'unknown_customer' }]);
+
+      const envelopes = await envelopesFor([ids[0] ?? '', ids[1] ?? '']);
+      expect(envelopes.find((e) => e.txn === `${run}-1`)?.props).toBe(
+        '{"tokens":12345678901234567891}',
+      );
     } finally {
       await own.close();
     }

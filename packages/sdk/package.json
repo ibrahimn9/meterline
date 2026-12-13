@@ -1,0 +1,13 @@
+{
+  "name": "@meterline/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Client for the Meterline ingest API: batching, retries with backoff and transaction ids (FR-SDK-01). No runtime dependencies; needs a global fetch.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
