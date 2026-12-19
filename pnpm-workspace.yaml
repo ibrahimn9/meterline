@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - correctness
+  - demo
   - loadtest
 
 # Install scripts are denied unless listed as true. These three come from the Docker client used

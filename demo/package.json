@@ -1,0 +1,24 @@
+{
+  "name": "@meterline/demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local demo (ADR-030): a synthetic workspace with four months of billing, and the portfolio screenshots.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@meterline/clickhouse": "workspace:*",
+    "@meterline/db": "workspace:*",
+    "@meterline/domain": "workspace:*",
+    "@meterline/log": "workspace:*",
+    "@meterline/observability": "workspace:*",
+    "@meterline/stripe": "workspace:*",
+    "@meterline/webhooks": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/pg": "8.23.1"
+  }
+}

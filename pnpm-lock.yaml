@@ -447,6 +447,40 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  demo:
+    dependencies:
+      '@meterline/clickhouse':
+        specifier: workspace:*
+        version: link:../packages/clickhouse
+      '@meterline/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@meterline/domain':
+        specifier: workspace:*
+        version: link:../packages/domain
+      '@meterline/log':
+        specifier: workspace:*
+        version: link:../packages/log
+      '@meterline/observability':
+        specifier: workspace:*
+        version: link:../packages/observability
+      '@meterline/stripe':
+        specifier: workspace:*
+        version: link:../packages/stripe
+      '@meterline/webhooks':
+        specifier: workspace:*
+        version: link:../packages/webhooks
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.0
+        version: 1.66.0
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   loadtest:
     dependencies:
       '@meterline/clickhouse':

@@ -10,6 +10,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+demo/data/
 loadtest/data/
 loadtest/results/
 correctness/data/

@@ -9,7 +9,7 @@ The design was researched and decided before any code was written. Do not re-des
 Order of authority (higher wins when two documents disagree):
 
 1. Ibrahim's instructions in the current session.
-2. `system-design/01-architecture/adr/` (ADR-001 … ADR-029): decisions and their reasons.
+2. `system-design/01-architecture/adr/` (ADR-001 … ADR-030): decisions and their reasons.
 3. `system-design/03-lld/`: exact schemas, algorithms, API contract.
 4. `system-design/04-technical-specification/technical-specification.md`: stack, repo layout, conventions, testing, CI/CD.
 5. `system-design/02-hld/hld.md` and `01-architecture/architecture-overview.md`.
@@ -47,11 +47,11 @@ Start date: week of 2026-12-14. Plan: 12 weeks at about 20 h/week (`planning/04-
 | M6 | 9 | Dashboard screens S1–S10 per the blueprints |
 | M7 | 10 | Load-test and correctness reports with measured numbers |
 | M8 | 11 | Buffer, or v1.1 stretch (only if on time) |
-| M9 | 12 | Deployed on the VPS, case study |
+| M9 | 12 | Local demo with realistic data, screenshots of every screen, portfolio page (ADR-030: no VPS deployment in v1) |
 
 **Milestone gate:** when a milestone's definition of done is met, stop. Write the progress note (§7), commit, report to Ibrahim what was done, what was measured and what is open, then wait for his go-ahead before starting the next milestone.
 
-M9 (deployment) touches a shared production server. Never connect to the VPS or change anything on it unless Ibrahim explicitly asks in that session.
+The VPS is a shared production server. Never connect to the VPS or change anything on it unless Ibrahim explicitly asks in that session.
 
 ## 3. How to work: the loop for every step
 
@@ -120,6 +120,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Run the dashboard dev server (Vite; proxies `/v1` to the API on 3002, `API_ORIGIN` overrides) | `pnpm --filter @meterline/dashboard dev` |
 | Build the dashboard alone (static files in `apps/dashboard/dist`; `VITE_PUBLIC_API_URL` sets the host in copyable curl commands) | `pnpm --filter @meterline/dashboard build` |
 | Dashboard E2E smoke (Playwright; needs the dev stack up, `pnpm db:migrate` and `pnpm build`; starts the four services and Vite on their own ports) | `pnpm e2e` |
+| Local demo (ADR-030): its own stack, seeded with four months of billing; then screenshots of every screen into `demo/data/screens`; then stop it and delete its volumes (run `pnpm stack:down` first: same ports) | `sh demo/demo.sh up` / `shots` / `down` |
 | Regenerate the OpenAPI file after changing `packages/contracts/src/openapi.ts` (a unit test fails while it is stale) | `pnpm openapi:generate` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
