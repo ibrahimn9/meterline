@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Meterline case study</title>
+    <meta
+      name="claude:search"
+      content="Portfolio case study of Meterline, a usage-based billing engine built by Ibrahim Hamdani. Shows how API usage events become exact invoices, what happens when a service crashes mid-batch, every dashboard screen in a gallery, and the measured results with the targets missed. Dark opening with a very large title, then white sections with product screenshots."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Meterline is a usage-based billing engine. It turns usage events into exact invoices, and every invoice line can be traced back to the events behind it."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="hero band">
+      <nav aria-label="Site">
+        <a href="https://ibrahimhamdani.dev/">© Code by Ibrahim</a>
+        <span>
+          <a href="https://ibrahimhamdani.dev/work">Work</a>
+          <a href="https://github.com/ibrahimn9/meterline" target="_blank" rel="noopener">Code</a>
+          <a href="https://ibrahimhamdani.dev/contact">Contact</a>
+        </span>
+      </nav>
+      <h1>Meterline</h1>
+      <svg
+        class="ruler"
+        viewBox="0 0 1200 60"
+        preserveAspectRatio="xMinYMax slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <pattern id="ticks" width="24" height="60" patternUnits="userSpaceOnUse">
+            <path d="M1 60V42" stroke="currentColor" stroke-width="2" />
+          </pattern>
+        </defs>
+        <rect width="1200" height="60" fill="url(#ticks)" />
+        <path d="M0 59H1200" stroke="currentColor" stroke-width="2" />
+        <path class="unit" d="M265 60V4" stroke-width="5" />
+      </svg>
+      <div class="intro">
+        <p class="lead">
+          A usage-based billing engine. Companies send it every API call their customers make, and
+          it sends back invoices that are exact to the cent and can be traced to the events behind
+          them.
+        </p>
+        <dl>
+          <div>
+            <dt>Role</dt>
+            <dd>Architecture, backend, dashboard</dd>
+          </div>
+          <div>
+            <dt>Year</dt>
+            <dd>2026, personal project</dd>
+          </div>
+          <div>
+            <dt>Built with</dt>
+            <dd>TypeScript, NestJS, PostgreSQL, ClickHouse, Redpanda, React</dd>
+          </div>
+        </dl>
+      </div>
+      <a class="shot" href="screens/overview-light.webp" data-name="overview">
+        <img
+          class="light"
+          src="screens/overview-light.webp"
+          width="1920"
+          height="1200"
+          alt="The overview page: 10,407.42 euros billed this month across 13 invoices, events per day, and four failed payments that need attention"
+        />
+        <img
+          class="dark"
+          src="screens/overview-dark.webp"
+          width="1920"
+          height="1200"
+          alt="The overview page: 10,407.42 euros billed this month across 13 invoices, events per day, and four failed payments that need attention"
+        />
+      </a>
+    </header>
+
+    <main>
+      <section class="band claim">
+        <h2>
+          One million events, sent with 100,000 duplicates while services were being killed. None
+          lost, none counted twice.
+        </h2>
+        <p>
+          That is the test Meterline was built to pass. During the run the ingest API was killed
+          three times, the writer behind it three times, and ClickHouse was frozen for five seconds.
+          About half of the duplicates also came back with a different timestamp and different
+          contents. Afterwards, every total was compared with the generator’s own record.
+        </p>
+      </section>
+
+      <section class="band">
+        <div class="head">
+          <h2>Any line opens down to the events that made it</h2>
+          <p>
+            Usage invoices cause disputes because nobody can check them. Here a customer used
+            226,758,661 tokens in a month. The invoice shows the free units, each price tier, the
+            exact amount and the single rounding at the end.
+          </p>
+        </div>
+        <a class="shot" href="screens/detail-calculation-light.webp" data-name="detail-calculation">
+          <img
+            class="light"
+            src="screens/detail-calculation-light.webp"
+            width="1920"
+            height="1329"
+            alt="An invoice for Kestrel Notes. The LLM tokens line is open: 20 million free units, three price tiers, and an exact amount of 785.275983 euros rounded half-even to 785.28"
+            loading="lazy"
+          />
+          <img
+            class="dark"
+            src="screens/detail-calculation-dark.webp"
+            width="1920"
+            height="1329"
+            alt="An invoice for Kestrel Notes. The LLM tokens line is open: 20 million free units, three price tiers, and an exact amount of 785.275983 euros rounded half-even to 785.28"
+            loading="lazy"
+          />
+        </a>
+        <div class="pair">
+          <div>
+            <a class="shot" href="screens/detail-events-light.webp" data-name="detail-events">
+              <img
+                class="light"
+                src="screens/detail-events-light.webp"
+                width="960"
+                height="1146"
+                alt="A panel listing the raw events behind the LLM tokens line, each with its time, transaction ID and token count"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/detail-events-dark.webp"
+                width="960"
+                height="1146"
+                alt="A panel listing the raw events behind the LLM tokens line, each with its time, transaction ID and token count"
+                loading="lazy"
+              />
+            </a>
+            <h3>The events behind it</h3>
+            <p>
+              Open a line and the raw events are there, with the transaction IDs the customer sent.
+            </p>
+          </div>
+          <div>
+            <a
+              class="shot"
+              href="screens/detail-verification-light.webp"
+              data-name="detail-verification"
+            >
+              <img
+                class="light"
+                src="screens/detail-verification-light.webp"
+                width="1920"
+                height="932"
+                alt="The verification tab: six invoice lines match a recomputation from the raw events, and one is explained by late events billed on a later invoice"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/detail-verification-dark.webp"
+                width="1920"
+                height="932"
+                alt="The verification tab: six invoice lines match a recomputation from the raw events, and one is explained by late events billed on a later invoice"
+                loading="lazy"
+              />
+            </a>
+            <h3>Recomputed on demand</h3>
+            <p>
+              Verification prices the invoice again from the raw events and compares every line.
+              Line 2 differs for a known reason: some usage arrived after this invoice was closed.
+              Issued invoices never change, so it was billed on the next one, as the €3.85 “Late
+              usage” line above.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band tint">
+        <div class="head">
+          <h2>A crash at any step must not change the bill</h2>
+          <p>
+            Events are written to a log first, then a separate service, the sink, stores them in
+            batches. It writes to two databases, so it can die between the two. Pick where it
+            crashes.
+          </p>
+        </div>
+        <form class="crash">
+          <fieldset>
+            <legend>The sink crashes</legend>
+            <label
+              ><input type="radio" name="crash" id="crash-a" /> before storing the events</label
+            >
+            <label
+              ><input type="radio" name="crash" id="crash-b" checked /> after storing, before
+              recording the IDs</label
+            >
+            <label
+              ><input type="radio" name="crash" id="crash-c" /> at the same point, and the batches
+              change</label
+            >
+            <label
+              ><input type="radio" name="crash" id="crash-d" /> after recording, before moving
+              on</label
+            >
+          </fieldset>
+          <ol>
+            <li>
+              <b>Read a batch</b>Redpanda keeps all copies of one event on one partition, so one
+              worker sees them in order.
+            </li>
+            <li>
+              <b>Claim the IDs</b>PostgreSQL inserts the transaction IDs and reports which are new.
+              Not committed yet.
+            </li>
+            <li>
+              <b>Store new events</b>ClickHouse receives only the new ones, with a token naming the
+              batch.
+            </li>
+            <li>
+              <b>Commit the IDs</b>The claim becomes permanent, with the position reached in the
+              log.
+            </li>
+            <li><b>Move on</b>The log is told that the batch is done.</li>
+          </ol>
+          <div class="outcome" id="out-a">
+            <p>
+              <b>On restart</b>The claim was never committed, so PostgreSQL has forgotten it. The
+              batch runs again from the start.
+            </p>
+            <p>
+              <b>What prevents a double count</b>The transaction rollback. Nothing had been stored.
+            </p>
+          </div>
+          <div class="outcome" id="out-b">
+            <p>
+              <b>On restart</b>PostgreSQL calls the events new again, and the same batch is sent to
+              ClickHouse a second time.
+            </p>
+            <p>
+              <b>What prevents a double count</b>The batch token. ClickHouse has already seen it and
+              drops the insert.
+            </p>
+          </div>
+          <div class="outcome" id="out-c">
+            <p>
+              <b>On restart</b>The batch is cut differently, so its token is new and the rows really
+              are stored twice.
+            </p>
+            <p>
+              <b>What prevents a double count</b>The read. Billing queries collapse identical rows
+              with the same transaction ID, so the copy never reaches an invoice.
+            </p>
+          </div>
+          <div class="outcome" id="out-d">
+            <p>
+              <b>On restart</b>The log offers the same batch again. PostgreSQL already knows every
+              ID in it.
+            </p>
+            <p>
+              <b>What prevents a double count</b>The ID registry. All events are duplicates, so
+              nothing is inserted.
+            </p>
+          </div>
+        </form>
+      </section>
+
+      <section class="band split">
+        <div>
+          <h2>A month closes when the data is in, not when the clock says so</h2>
+          <p>
+            An event accepted just before the deadline can still be travelling when the invoice is
+            calculated. Waiting “a few minutes to be safe” is a guess that fails under load.
+          </p>
+          <p>
+            Meterline notes the end of every log partition after the deadline and invoices only once
+            the sink has stored everything up to those marks. Closing 10,000 subscriptions took 2
+            min 38 s, and all 10,000 usage lines were exact.
+          </p>
+        </div>
+        <figure>
+          <ul class="barrier">
+            <li style="--at: 92%"><span>Partition 1</span><i></i><em>stored</em></li>
+            <li style="--at: 84%"><span>Partition 2</span><i></i><em>stored</em></li>
+            <li class="late" style="--at: 58%"><span>Partition 3</span><i></i><em>behind</em></li>
+            <li style="--at: 88%"><span>Partition 4</span><i></i><em>stored</em></li>
+          </ul>
+          <figcaption>
+            Illustration with 4 of the 12 partitions. The upright mark is the end of the log after
+            the deadline. Partition 3 has not reached its mark, so the invoice waits.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="band">
+        <div class="head">
+          <h2>Cards get declined and servers go down</h2>
+          <p>Both are retried on a schedule, and every attempt stays visible.</p>
+        </div>
+        <div class="pair">
+          <div>
+            <a class="shot" href="screens/detail-payments-light.webp" data-name="detail-payments">
+              <img
+                class="light"
+                src="screens/detail-payments-light.webp"
+                width="1920"
+                height="583"
+                alt="The payments tab of an invoice: the first attempt failed with card_declined, the second succeeded a day later"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/detail-payments-dark.webp"
+                width="1920"
+                height="583"
+                alt="The payments tab of an invoice: the first attempt failed with card_declined, the second succeeded a day later"
+                loading="lazy"
+              />
+            </a>
+            <h3>Payments</h3>
+            <p>
+              A failed charge is tried again after 1, 3 and 7 days. Each attempt carries its own
+              idempotency key, so a timeout cannot charge a card twice.
+            </p>
+          </div>
+          <div>
+            <a class="shot" href="screens/detail-webhook-light.webp" data-name="detail-webhook">
+              <img
+                class="light"
+                src="screens/detail-webhook-light.webp"
+                width="1920"
+                height="1147"
+                alt="A webhook delivery that was tried ten times over three days, got a 503 each time, and was dead-lettered"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/detail-webhook-dark.webp"
+                width="1920"
+                height="1147"
+                alt="A webhook delivery that was tried ten times over three days, got a 503 each time, and was dead-lettered"
+                loading="lazy"
+              />
+            </a>
+            <h3>Webhooks</h3>
+            <p>
+              Signed notifications are tried up to ten times over about three days. Then they are
+              set aside, and can be sent again with one click.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band tint" id="screens">
+        <div class="head">
+          <h2>Every screen</h2>
+          <p>
+            The workspace belongs to Halden AI, an invented company with 14 invented customers and
+            four months of billing. Select a screen to enlarge it.
+          </p>
+        </div>
+        <h3>Billing</h3>
+        <ul class="gallery">
+          <li>
+            <a class="shot" href="screens/overview-light.webp" data-name="overview">
+              <img
+                class="light"
+                src="screens/overview-light.webp"
+                width="1920"
+                height="1200"
+                alt="Overview screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/overview-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Overview screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Overview</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/customers-light.webp" data-name="customers">
+              <img
+                class="light"
+                src="screens/customers-light.webp"
+                width="1920"
+                height="1200"
+                alt="Customers screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/customers-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Customers screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Customers</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/customer-light.webp" data-name="customer">
+              <img
+                class="light"
+                src="screens/customer-light.webp"
+                width="1920"
+                height="1641"
+                alt="A customer, mid-period screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/customer-dark.webp"
+                width="1920"
+                height="1641"
+                alt="A customer, mid-period screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A customer, mid-period</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/customer-invoices-light.webp"
+              data-name="customer-invoices"
+            >
+              <img
+                class="light"
+                src="screens/customer-invoices-light.webp"
+                width="1920"
+                height="1200"
+                alt="A customer’s invoices screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/customer-invoices-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A customer’s invoices screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A customer’s invoices</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/invoices-light.webp" data-name="invoices">
+              <img
+                class="light"
+                src="screens/invoices-light.webp"
+                width="1920"
+                height="1200"
+                alt="Invoices screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoices-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Invoices screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Invoices</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/invoice-light.webp" data-name="invoice">
+              <img
+                class="light"
+                src="screens/invoice-light.webp"
+                width="1920"
+                height="1200"
+                alt="An invoice screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-dark.webp"
+                width="1920"
+                height="1200"
+                alt="An invoice screen"
+                loading="lazy"
+              />
+            </a>
+            <p>An invoice</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/invoice-calculation-light.webp"
+              data-name="invoice-calculation"
+            >
+              <img
+                class="light"
+                src="screens/invoice-calculation-light.webp"
+                width="1920"
+                height="1215"
+                alt="How a line was calculated screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-calculation-dark.webp"
+                width="1920"
+                height="1215"
+                alt="How a line was calculated screen"
+                loading="lazy"
+              />
+            </a>
+            <p>How a line was calculated</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/invoice-events-light.webp" data-name="invoice-events">
+              <img
+                class="light"
+                src="screens/invoice-events-light.webp"
+                width="1920"
+                height="1200"
+                alt="Events behind a line screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-events-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Events behind a line screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Events behind a line</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/invoice-verification-light.webp"
+              data-name="invoice-verification"
+            >
+              <img
+                class="light"
+                src="screens/invoice-verification-light.webp"
+                width="1920"
+                height="1200"
+                alt="Verification screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-verification-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Verification screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Verification</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/invoice-timeline-light.webp" data-name="invoice-timeline">
+              <img
+                class="light"
+                src="screens/invoice-timeline-light.webp"
+                width="1920"
+                height="1200"
+                alt="Invoice timeline screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-timeline-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Invoice timeline screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Invoice timeline</p>
+          </li>
+        </ul>
+        <h3>When something goes wrong</h3>
+        <ul class="gallery">
+          <li>
+            <a class="shot" href="screens/invoices-failed-light.webp" data-name="invoices-failed">
+              <img
+                class="light"
+                src="screens/invoices-failed-light.webp"
+                width="1920"
+                height="1200"
+                alt="Failed payments screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoices-failed-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Failed payments screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Failed payments</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/invoice-payment-recovered-light.webp"
+              data-name="invoice-payment-recovered"
+            >
+              <img
+                class="light"
+                src="screens/invoice-payment-recovered-light.webp"
+                width="1920"
+                height="1200"
+                alt="A payment that recovered screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-payment-recovered-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A payment that recovered screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A payment that recovered</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/invoice-payment-failed-light.webp"
+              data-name="invoice-payment-failed"
+            >
+              <img
+                class="light"
+                src="screens/invoice-payment-failed-light.webp"
+                width="1920"
+                height="1200"
+                alt="A payment that did not screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-payment-failed-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A payment that did not screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A payment that did not</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/invoice-wallet-credit-light.webp"
+              data-name="invoice-wallet-credit"
+            >
+              <img
+                class="light"
+                src="screens/invoice-wallet-credit-light.webp"
+                width="1920"
+                height="1200"
+                alt="Prepaid credits applied screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-wallet-credit-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Prepaid credits applied screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Prepaid credits applied</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/invoice-credited-light.webp" data-name="invoice-credited">
+              <img
+                class="light"
+                src="screens/invoice-credited-light.webp"
+                width="1920"
+                height="1200"
+                alt="A credit note screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/invoice-credited-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A credit note screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A credit note</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/webhook-dead-letters-light.webp"
+              data-name="webhook-dead-letters"
+            >
+              <img
+                class="light"
+                src="screens/webhook-dead-letters-light.webp"
+                width="1920"
+                height="1200"
+                alt="Undelivered webhooks screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/webhook-dead-letters-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Undelivered webhooks screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Undelivered webhooks</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/webhook-attempts-light.webp" data-name="webhook-attempts">
+              <img
+                class="light"
+                src="screens/webhook-attempts-light.webp"
+                width="1920"
+                height="1756"
+                alt="Every delivery attempt screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/webhook-attempts-dark.webp"
+                width="1920"
+                height="1756"
+                alt="Every delivery attempt screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Every delivery attempt</p>
+          </li>
+        </ul>
+        <h3>Pricing</h3>
+        <ul class="gallery">
+          <li>
+            <a class="shot" href="screens/plans-light.webp" data-name="plans">
+              <img
+                class="light"
+                src="screens/plans-light.webp"
+                width="1920"
+                height="1200"
+                alt="Plans screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/plans-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Plans screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Plans</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/plan-light.webp" data-name="plan">
+              <img
+                class="light"
+                src="screens/plan-light.webp"
+                width="1920"
+                height="1200"
+                alt="A plan screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/plan-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A plan screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A plan</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/plan-editor-light.webp" data-name="plan-editor">
+              <img
+                class="light"
+                src="screens/plan-editor-light.webp"
+                width="1920"
+                height="2407"
+                alt="Plan editor with price preview screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/plan-editor-dark.webp"
+                width="1920"
+                height="2407"
+                alt="Plan editor with price preview screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Plan editor with price preview</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/metrics-light.webp" data-name="metrics">
+              <img
+                class="light"
+                src="screens/metrics-light.webp"
+                width="1920"
+                height="1200"
+                alt="Metrics screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/metrics-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Metrics screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Metrics</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/metric-light.webp" data-name="metric">
+              <img
+                class="light"
+                src="screens/metric-light.webp"
+                width="1920"
+                height="1200"
+                alt="A metric screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/metric-dark.webp"
+                width="1920"
+                height="1200"
+                alt="A metric screen"
+                loading="lazy"
+              />
+            </a>
+            <p>A metric</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/metric-editor-light.webp" data-name="metric-editor">
+              <img
+                class="light"
+                src="screens/metric-editor-light.webp"
+                width="1920"
+                height="1955"
+                alt="Metric editor with live preview screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/metric-editor-dark.webp"
+                width="1920"
+                height="1955"
+                alt="Metric editor with live preview screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Metric editor with live preview</p>
+          </li>
+        </ul>
+        <h3>Data and settings</h3>
+        <ul class="gallery">
+          <li>
+            <a class="shot" href="screens/events-light.webp" data-name="events">
+              <img
+                class="light"
+                src="screens/events-light.webp"
+                width="1920"
+                height="1733"
+                alt="Events, last 24 hours screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/events-dark.webp"
+                width="1920"
+                height="1733"
+                alt="Events, last 24 hours screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Events, last 24 hours</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/events-7d-light.webp" data-name="events-7d">
+              <img
+                class="light"
+                src="screens/events-7d-light.webp"
+                width="1920"
+                height="1733"
+                alt="Events, last 7 days screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/events-7d-dark.webp"
+                width="1920"
+                height="1733"
+                alt="Events, last 7 days screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Events, last 7 days</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/webhooks-light.webp" data-name="webhooks">
+              <img
+                class="light"
+                src="screens/webhooks-light.webp"
+                width="1920"
+                height="1200"
+                alt="Webhooks screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/webhooks-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Webhooks screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Webhooks</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/api-keys-light.webp" data-name="api-keys">
+              <img
+                class="light"
+                src="screens/api-keys-light.webp"
+                width="1920"
+                height="1200"
+                alt="API keys screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/api-keys-dark.webp"
+                width="1920"
+                height="1200"
+                alt="API keys screen"
+                loading="lazy"
+              />
+            </a>
+            <p>API keys</p>
+          </li>
+          <li>
+            <a
+              class="shot"
+              href="screens/customer-api-panel-light.webp"
+              data-name="customer-api-panel"
+            >
+              <img
+                class="light"
+                src="screens/customer-api-panel-light.webp"
+                width="1920"
+                height="1200"
+                alt="API call for the current page screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/customer-api-panel-dark.webp"
+                width="1920"
+                height="1200"
+                alt="API call for the current page screen"
+                loading="lazy"
+              />
+            </a>
+            <p>API call for the current page</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/audit-log-light.webp" data-name="audit-log">
+              <img
+                class="light"
+                src="screens/audit-log-light.webp"
+                width="1920"
+                height="1200"
+                alt="Audit log screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/audit-log-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Audit log screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Audit log</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/search-light.webp" data-name="search">
+              <img
+                class="light"
+                src="screens/search-light.webp"
+                width="1920"
+                height="1200"
+                alt="Search screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/search-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Search screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Search</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/get-started-light.webp" data-name="get-started">
+              <img
+                class="light"
+                src="screens/get-started-light.webp"
+                width="1920"
+                height="1200"
+                alt="Get started screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/get-started-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Get started screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Get started</p>
+          </li>
+          <li>
+            <a class="shot" href="screens/settings-light.webp" data-name="settings">
+              <img
+                class="light"
+                src="screens/settings-light.webp"
+                width="1920"
+                height="1200"
+                alt="Settings screen"
+                loading="lazy"
+              />
+              <img
+                class="dark"
+                src="screens/settings-dark.webp"
+                width="1920"
+                height="1200"
+                alt="Settings screen"
+                loading="lazy"
+              />
+            </a>
+            <p>Settings</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="band">
+        <div class="head">
+          <h2>Measured, including the targets it missed</h2>
+          <p>
+            All of it ran on one 8-core laptop that also generated the load. The speed targets were
+            set for a server, and that run has not been done.
+          </p>
+        </div>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th>Test</th>
+              <th>Target</th>
+              <th>Measured</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Events lost or counted twice, 1.1 million sent with crashes</td>
+              <td>0</td>
+              <td>0</td>
+              <td>Met</td>
+            </tr>
+            <tr>
+              <td>Close 10,000 subscriptions</td>
+              <td>under 5 min</td>
+              <td>2 min 38 s</td>
+              <td>Met</td>
+            </tr>
+            <tr>
+              <td>Invoices recomputed from raw events, sample of 150</td>
+              <td>150 match</td>
+              <td>150 match</td>
+              <td>Met</td>
+            </tr>
+            <tr>
+              <td>Dashboard API, 95th percentile, 20 users</td>
+              <td>under 500 ms</td>
+              <td>190 ms</td>
+              <td>Met</td>
+            </tr>
+            <tr class="miss">
+              <td>Events accepted per second, held for 15 min</td>
+              <td>5,000</td>
+              <td>4,924</td>
+              <td>Missed</td>
+            </tr>
+            <tr class="miss">
+              <td>Ingest response, 95th percentile, same run</td>
+              <td>under 50 ms</td>
+              <td>99 ms</td>
+              <td>Missed</td>
+            </tr>
+            <tr class="miss">
+              <td>Event visible in usage, 95th percentile, same run</td>
+              <td>under 10 s</td>
+              <td>14 s</td>
+              <td>Missed</td>
+            </tr>
+            <tr class="miss">
+              <td>Usage query over 64 million events, 95th percentile, 20 users</td>
+              <td>under 200 ms</td>
+              <td>459 ms (176 ms one at a time)</td>
+              <td>Missed</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note">
+          The ingest misses come from the disk. The run met its targets for the first two to three
+          minutes, then the laptop’s SSD could not keep up with the writes: every task was stalled
+          on disk access 18% of the time while the CPU still had room.
+        </p>
+      </section>
+
+      <section class="band ink">
+        <h2>Decisions, and what each one costs</h2>
+        <dl class="decisions">
+          <div>
+            <dt>Invoices are calculated from raw events, never from running counters</dt>
+            <dd>
+              A wrong counter cannot be explained or repaired. The price is a heavier query at month
+              end, which is why usage lives in ClickHouse.
+            </dd>
+          </div>
+          <div>
+            <dt>The API does not say “duplicate”</dt>
+            <dd>
+              Answering on the spot needs a check that races under parallel requests. It confirms
+              safe receipt, and duplicates are looked up afterwards.
+            </dd>
+          </div>
+          <div>
+            <dt>The database separates the companies</dt>
+            <dd>
+              PostgreSQL row-level security filters every tenant table, so a query that forgets its
+              tenant returns nothing. Each request has to run inside a tenant transaction.
+            </dd>
+          </div>
+          <div>
+            <dt>Money is never a floating-point number</dt>
+            <dd>
+              Amounts are decimals, rounded once per invoice line. A lint rule rejects plain numbers
+              in the money and pricing code, which makes it longer to write.
+            </dd>
+          </div>
+          <div>
+            <dt>A notification is saved with the change it announces</dt>
+            <dd>
+              Both are written in one transaction, so an invoice cannot be issued and its webhook
+              forgotten. Receivers may get one twice and must check its ID.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="band split">
+        <div>
+          <h2>What is real here, and what is simulated</h2>
+          <p>
+            Meterline is not hosted. These screenshots come from the full system running on my
+            machine, and anyone can start the same demo from the repository.
+          </p>
+        </div>
+        <div>
+          <h3>Real</h3>
+          <p>
+            The product’s own code priced, numbered, closed and charged every invoice shown, on a
+            simulated clock. Live events went through the whole pipeline.
+          </p>
+          <h3>Simulated</h3>
+          <p>
+            The companies and their past usage, which was loaded straight into ClickHouse. Payments
+            ran against an in-memory stand-in for Stripe, and webhook receivers are simulated too.
+            Meterline has not yet been run against Stripe’s own test mode.
+          </p>
+        </div>
+      </section>
+
+      <section class="band split stackline">
+        <div>
+          <h2>566 unit and 507 integration tests</h2>
+          <p>
+            Integration tests run against real PostgreSQL, ClickHouse and Redpanda containers.
+            Stripe is the one stand-in.
+          </p>
+        </div>
+        <dl>
+          <div>
+            <dt>Services</dt>
+            <dd>TypeScript, Node.js 26, NestJS 12, graphile-worker</dd>
+          </div>
+          <div>
+            <dt>Data</dt>
+            <dd>PostgreSQL 18, ClickHouse 26, Redpanda 26, Redis 8</dd>
+          </div>
+          <div>
+            <dt>Dashboard</dt>
+            <dd>React 19, TanStack Router and Query, Vite 8</dd>
+          </div>
+          <div>
+            <dt>Testing</dt>
+            <dd>Vitest, Testcontainers, Playwright, k6</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="band ink">
+      <p>
+        <a href="https://github.com/ibrahimn9/meterline" target="_blank" rel="noopener"
+          >Read the code</a
+        >
+      </p>
+      <nav aria-label="More">
+        <a href="https://ibrahimhamdani.dev/work">More work</a>
+        <a href="https://ibrahimhamdani.dev/contact">Get in touch</a>
+        <a href="https://www.linkedin.com/in/ibrahimn9/" target="_blank" rel="noopener">LinkedIn</a>
+      </nav>
+    </footer>
+
+    <dialog id="viewer" aria-label="Screenshot">
+      <header>
+        <p id="viewer-title"></p>
+        <button type="button" id="viewer-prev">Previous</button>
+        <button type="button" id="viewer-next">Next</button>
+        <button type="button" id="viewer-close">Close</button>
+      </header>
+      <div><img id="viewer-image" alt="" /></div>
+    </dialog>
+    <script src="viewer.js"></script>
+  </body>
+</html>

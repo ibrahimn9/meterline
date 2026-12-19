@@ -42,6 +42,10 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.browser } },
   },
   {
+    files: ['case-study/**/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     // k6 scripts run in k6's own JavaScript runtime, not Node: these are its globals.
     files: ['loadtest/k6/**/*.js'],
     languageOptions: {

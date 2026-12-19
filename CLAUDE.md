@@ -121,6 +121,7 @@ Keep this section up to date when scripts change. Every command below works from
 | Build the dashboard alone (static files in `apps/dashboard/dist`; `VITE_PUBLIC_API_URL` sets the host in copyable curl commands) | `pnpm --filter @meterline/dashboard build` |
 | Dashboard E2E smoke (Playwright; needs the dev stack up, `pnpm db:migrate` and `pnpm build`; starts the four services and Vite on their own ports) | `pnpm e2e` |
 | Local demo (ADR-030): its own stack, seeded with four months of billing; then screenshots of every screen into `demo/data/screens`; then stop it and delete its volumes (run `pnpm stack:down` first: same ports) | `sh demo/demo.sh up` / `shots` / `down` |
+| Portfolio page: static files in `case-study/` (open `index.html`); refresh its images after `demo.sh shots` (needs Pillow) | `python3 case-study/images.py` |
 | Regenerate the OpenAPI file after changing `packages/contracts/src/openapi.ts` (a unit test fails while it is stale) | `pnpm openapi:generate` |
 | Unit + property tests, with the domain coverage gate (≥ 90%) | `pnpm test:unit` |
 | Integration + isolation tests (Testcontainers, needs Docker) | `pnpm test:integration` |
