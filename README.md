@@ -209,8 +209,10 @@ This is a personal project, not a product. Some things to know:
 
 ## Author
 
-Designed and built by **Ibrahim Hamdani**, software engineer and architect. [Portfolio](https://ibrahimhamdani.dev) · [LinkedIn](https://www.linkedin.com/in/ibrahimn9/)
+Designed and built by **Ibrahim Hamdani**, software engineer and architect. [Case study](https://ibrahimhamdani.dev/projects/meterline) · [Portfolio](https://ibrahimhamdani.dev) · [LinkedIn](https://www.linkedin.com/in/ibrahimn9/)
 
 Found a bug or have a question? [Open an issue](https://github.com/ibrahimn9/meterline/issues).
 
-There is no license yet, so please ask before reusing the code.
+## License
+
+[MIT](LICENSE). The bundled fonts and icons keep their own licenses, in [apps/dashboard/assets/licenses](apps/dashboard/assets/licenses).

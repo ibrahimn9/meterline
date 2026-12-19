@@ -1,6 +1,7 @@
 {
   "name": "meterline",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Usage-based billing engine: ingest, meter, price, invoice, charge, webhooks.",
   "packageManager": "pnpm@12.29.0",
