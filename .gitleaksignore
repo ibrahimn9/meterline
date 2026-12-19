@@ -1,4 +1,5 @@
-# Reviewed false positives (fingerprint = commit:file:rule:line). Anything new still fails the scan.
+# Reviewed false positives (fingerprint = file:rule:line). No commit ids: the published copy has
+# other ones (scripts/publish-public.sh). Anything new still fails the scan.
 # - .env.example: SESSION_SECRET is a placeholder (replace_me_...), not a secret.
 # - env.test.ts: a fake sk_live_ key that proves the Stripe test-mode guard rejects live keys.
 # - auth.test.ts: ml_ingest_9fK2abc, the LLD 3 §1 example key, checked only against in-memory fakes.
@@ -8,11 +9,11 @@
 # - openapi.ts / openapi.json: FULL_KEY, the hand-written example of a created key in the API
 #   reference (ml_ingest_9fK2xQ…, an alphabet walk after the S9 blueprint's prefix); no server
 #   issued it, real keys are random and stored only as SHA-256.
-2b8b40a7b51b0d431cea8dc4612410f626da54aa:infra/compose/.env.example:generic-api-key:29
-59d433c085e0d17be89ac1fbe2ba9f8a3a3eb3e1:packages/observability/test/env.test.ts:stripe-access-token:58
-685ad4e8cd55285c1d3890f7dbca88773dcd14a9:apps/ingest/test/auth.test.ts:generic-api-key:10
-287d9ad91b8df088a12083411c306457ecf1e185:infra/compose/.env.example:generic-api-key:28
-f24112be1db03c90330faa80529668a5929c09cb:packages/webhooks/test/webhooks.test.ts:generic-api-key:22
-550419b18622759f981f9d5442fc37b6030f2aaf:packages/contracts/src/openapi.ts:generic-api-key:187
-550419b18622759f981f9d5442fc37b6030f2aaf:packages/contracts/openapi.json:generic-api-key:14967
-550419b18622759f981f9d5442fc37b6030f2aaf:packages/contracts/openapi.json:generic-api-key:15923
+infra/compose/.env.example:generic-api-key:29
+packages/observability/test/env.test.ts:stripe-access-token:58
+apps/ingest/test/auth.test.ts:generic-api-key:10
+infra/compose/.env.example:generic-api-key:28
+packages/webhooks/test/webhooks.test.ts:generic-api-key:22
+packages/contracts/src/openapi.ts:generic-api-key:187
+packages/contracts/openapi.json:generic-api-key:14967
+packages/contracts/openapi.json:generic-api-key:15923
