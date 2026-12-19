@@ -446,7 +446,8 @@ function Lines({ invoice: inv }: { invoice: Invoice }) {
                     )}
                   </td>
                   <td className="num">
-                    <Qty value={line.billable_quantity ?? line.quantity} />
+                    {/* The metered quantity: the calculation below takes the free units off it (S2). */}
+                    <Qty value={line.quantity} />
                   </td>
                   <td className="num" />
                   <td className="num">{money(line.amount)}</td>
@@ -510,7 +511,7 @@ function Breakdown({ line }: { line: InvoiceLine }) {
       cells: [
         <>
           Tier {i + 1}{' '}
-          <span className="meta">
+          <span className="meta tier-range">
             <Qty value={t.from} /> – {t.to === null ? '∞' : <Qty value={t.to} />}
           </span>
         </>,
@@ -609,8 +610,11 @@ function LineEventsPanel({
           ) : (
             rows.map((e) => (
               <tr key={e.transaction_id} className={e.counted ? undefined : 'muted'}>
-                <td title={e.counted ? undefined : 'Not counted: filtered out or ignored'}>
-                  {dateTime(e.timestamp)}
+                <td
+                  className="when"
+                  title={e.counted ? undefined : 'Not counted: filtered out or ignored'}
+                >
+                  {dateTime(e.timestamp).replace(' UTC', '')}
                 </td>
                 <td>
                   <CopyId value={e.transaction_id} />

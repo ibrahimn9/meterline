@@ -110,7 +110,14 @@ export function TimeChart({
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`)
     .join('');
   const area = `${line}L${x(points.length - 1).toFixed(1)},${String(PAD.top + innerH)}L${x(0).toFixed(1)},${String(PAD.top + innerH)}Z`;
-  const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(innerW / 72))));
+  // Room for the longest label at 12 px (about 6.5 px a character) and a gap. On a line the first
+  // label grows inwards from the edge while the second is centred, so they need half a label more.
+  const longest = Math.max(0, ...points.map((p) => p.label.length)) * 6.5;
+  const labelW = Math.max(72, longest * (kind === 'line' ? 1.5 : 1) + 12);
+  const labelEvery = Math.max(
+    1,
+    Math.ceil(points.length / Math.max(2, Math.floor(innerW / labelW))),
+  );
   const hovered = hover === null ? undefined : points[hover];
   const barW = Math.max(2, Math.min(24, slot - 2));
   // A line's first and last points sit on the plot edges: their labels grow inwards.

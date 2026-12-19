@@ -516,6 +516,26 @@ pre,
   margin-left: auto;
 }
 
+.rejections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rejections li {
+  padding: var(--ml-space-2) var(--ml-space-4);
+  border-bottom: 1px solid var(--ml-border-hairline);
+}
+
+.rejections li:last-child {
+  border-bottom: 0;
+}
+
+/* A sample is the sender's raw JSON, with no spaces to break at. */
+.rejections .sample {
+  overflow-wrap: anywhere;
+}
+
 .stat-line {
   color: var(--ml-text-secondary);
 }
@@ -673,6 +693,11 @@ legend {
   align-items: flex-end;
   flex-wrap: wrap;
   gap: var(--ml-space-3);
+}
+
+/* Fields only, no button to line up with: a field's help text must not lift its label. */
+.form-row.card {
+  align-items: flex-start;
 }
 
 .choices {
@@ -942,6 +967,27 @@ legend {
 .ev td {
   padding: var(--ml-space-1) var(--ml-space-2);
   border-top: 1px solid var(--ml-border-hairline);
+}
+
+.tiers input {
+  width: 100%;
+}
+
+.tier-range {
+  margin-left: var(--ml-space-2);
+}
+
+.ev .copy-id {
+  white-space: nowrap;
+}
+
+.ev td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ev .when {
+  white-space: nowrap;
 }
 
 .pager {
@@ -1353,6 +1399,13 @@ legend {
   font-size: var(--ml-text-sm);
 }
 
+.ranked th {
+  padding: 0 var(--ml-space-4);
+  font-weight: var(--ml-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
 .ranked td {
   height: var(--ml-row-compact);
   padding: 0 var(--ml-space-4);
@@ -1429,6 +1482,8 @@ legend {
 }
 
 .charge {
+  /* A fieldset is never narrower than its content by default: the tier table ran under the preview. */
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--ml-space-3);

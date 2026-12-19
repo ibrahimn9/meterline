@@ -368,7 +368,10 @@ export function PlanEditorPage() {
       />
       {from === undefined ? null : (
         <p className="banner warning">
-          Saving creates <b>version {nextVersion}</b>. Existing subscriptions stay on their version.
+          <span>
+            Saving creates <b>version {nextVersion}</b>. Existing subscriptions stay on their
+            version.
+          </span>
         </p>
       )}
       {save.isError ? <ErrorBanner error={save.error} /> : null}
@@ -710,7 +713,8 @@ function PreviewPanel({
               title={`Price curve, ${charges[p.curve.charge]?.metric_code ?? ''}`}
               unit="€"
               points={p.curve.points.map((pt) => ({
-                label: quantity(pt.quantity).text,
+                // The curve's steps divide the range evenly, so they are rarely whole units.
+                label: quantity(pt.quantity.split('.')[0] ?? pt.quantity).text,
                 value: pt.amount_cents / 100,
                 display: money(pt.amount),
               }))}
